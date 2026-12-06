@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { usePlatformAccess } from '../platformAccess_context';
@@ -9,9 +10,25 @@ const DeepavaliContext = createContext(null);
 
 const unwrap = (payload) => payload?.results ?? payload ?? null;
 
+const keysForPath = (pathname = '') => {
+    const path = String(pathname).replace(/\/+$/, '');
+    if (/\/groups\/[^/]+/.test(path)) {
+        return ['groups', 'subscribers', 'receivables', 'receipts', 'payables', 'accounts', 'company'];
+    }
+    if (path.endsWith('/groups')) return ['groups'];
+    if (path.endsWith('/receivables') || path.endsWith('/collections')) return ['receivables', 'groups', 'accounts'];
+    if (path.endsWith('/subscribers')) return ['subscribers'];
+    if (path.endsWith('/payables')) return ['payables', 'accounts'];
+    if (path.endsWith('/ledger')) return ['company', 'accounts', 'entries', 'categories'];
+    if (path.endsWith('/reports')) return ['reports'];
+    if (path.endsWith('/employees') || path.endsWith('/adminsettings')) return ['employees', 'roles', 'categories'];
+    return ['company', 'dashboard'];
+};
+
 export const DeepavaliProvider = ({ children }) => {
     const { user } = useUserContext();
     const platform = usePlatformAccess();
+    const location = useLocation();
     const token = user?.results?.token;
     const membershipId = platform?.activeContext?.parentMembershipId
         || user?.results?.userAccounts?.[0]?.parent_membership_id
@@ -37,8 +54,12 @@ export const DeepavaliProvider = ({ children }) => {
     const [payables, setPayables] = useState([]);
     const [reports, setReports] = useState(null);
     const [dashboard, setDashboard] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loaded, setLoaded] = useState({});
     const [error, setError] = useState(null);
+    const inflightRef = useRef({});
+    const bootedRef = useRef(false);
+    const pathRef = useRef(location.pathname);
+    pathRef.current = location.pathname;
 
     const headers = useMemo(() => ({
         Authorization: `Bearer ${token}`,
@@ -67,83 +88,101 @@ export const DeepavaliProvider = ({ children }) => {
         return unwrap(data);
     }, [headers, membershipId, qs, token]);
 
-    const applyLiveSnapshot = useCallback((payload) => {
-        const [
-            dash, subscriberRows, receivableRows, receiptRows, groupRows, payableRows, reportPayload,
-        ] = payload;
-        setDashboard(dash);
-        setSubscribers((subscriberRows || []).filter((row) => (
+    const applySubscribers = useCallback((rows) => {
+        setSubscribers((rows || []).filter((row) => (
             !row.deleted_at && String(row.status || 'ACTIVE').toUpperCase() !== 'INACTIVE'
         )));
-        setReceivables(receivableRows || []);
-        setReceipts(receiptRows || []);
-        setGroups(groupRows || []);
-        setPayables(payableRows || []);
-        setReports(reportPayload);
     }, []);
+
+    const applyCompanies = useCallback((companyRow) => {
+        const companyList = Array.isArray(companyRow) ? companyRow : (companyRow ? [companyRow] : []);
+        setCompanies(companyList.filter((row) => String(row.status || 'ACTIVE').toUpperCase() !== 'INACTIVE'));
+    }, []);
+
+    const pull = useCallback(async (path, apply, options) => {
+        const data = await request(path, options);
+        apply?.(data);
+        return data;
+    }, [request]);
+
+    const markLoaded = useCallback((key) => {
+        setLoaded((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    }, []);
+
+    const loaders = useMemo(() => ({
+        company: () => pull('/dp/company', applyCompanies),
+        dashboard: () => pull('/dp/dashboard', setDashboard),
+        roles: () => pull('/dp/roles', (rows) => setRoles(rows || [])),
+        employees: () => pull('/dp/employees', (rows) => setEmployees(rows || [])),
+        categories: () => pull('/dp/ledger/categories', (rows) => setCategories(rows || [])),
+        accounts: () => pull('/dp/ledger/accounts', (rows) => setAccounts(rows || [])),
+        entries: () => pull('/dp/ledger/entries', (rows) => setEntries(rows || [])),
+        subscribers: () => pull('/dp/subscribers', applySubscribers),
+        receivables: () => pull('/dp/receivables', (rows) => setReceivables(rows || [])),
+        receipts: () => pull('/dp/receipts', (rows) => setReceipts(rows || [])),
+        groups: () => pull('/dp/groups', (rows) => setGroups(rows || [])),
+        payables: () => pull('/dp/payables', (rows) => setPayables(rows || [])),
+        reports: () => pull('/dp/reports', setReports),
+    }), [applyCompanies, applySubscribers, pull]);
+
+    const loadKey = useCallback((key) => {
+        const loader = loaders[key];
+        if (!loader) return Promise.resolve();
+        if (inflightRef.current[key]) return inflightRef.current[key];
+        const job = loader()
+            .then(() => markLoaded(key))
+            .finally(() => {
+                delete inflightRef.current[key];
+            });
+        inflightRef.current[key] = job;
+        return job;
+    }, [loaders, markLoaded]);
+
+    const reloadKeys = useCallback(async (keys) => {
+        const unique = [...new Set(keys)];
+        const results = await Promise.allSettled(unique.map(async (key) => {
+            const loader = loaders[key];
+            if (!loader) return;
+            delete inflightRef.current[key];
+            await loader();
+            markLoaded(key);
+        }));
+        const failed = results.find((item) => item.status === 'rejected');
+        if (failed) {
+            setError(failed.reason?.message || 'Failed to load Deepavali Chits');
+        }
+    }, [loaders, markLoaded]);
 
     const refreshLive = useCallback(async () => {
         if (!token || !membershipId) return;
-        try {
-            const snapshot = await Promise.all([
-                request('/dp/dashboard'),
-                request('/dp/subscribers'),
-                request('/dp/receivables'),
-                request('/dp/receipts'),
-                request('/dp/groups'),
-                request('/dp/payables'),
-                request('/dp/reports'),
-            ]);
-            applyLiveSnapshot(snapshot);
-        } catch (err) {
-            console.error('Deepavali live refresh', err);
-        }
-    }, [applyLiveSnapshot, membershipId, request, token]);
+        await reloadKeys(keysForPath(pathRef.current));
+    }, [membershipId, reloadKeys, token]);
 
     const refreshAll = useCallback(async () => {
         if (!token || !membershipId) return;
-        setLoading(true);
         setError(null);
-        try {
-            await request('/dp/bootstrap', { method: 'POST', body: {} });
-            const [
-                companyRow, roleRows, employeeRows, categoryRows, accountRows, entryRows, dash,
-                subscriberRows, receivableRows, receiptRows, groupRows, payableRows, reportPayload,
-            ] = await Promise.all([
-                request('/dp/company'),
-                request('/dp/roles'),
-                request('/dp/employees'),
-                request('/dp/ledger/categories'),
-                request('/dp/ledger/accounts'),
-                request('/dp/ledger/entries'),
-                request('/dp/dashboard'),
-                request('/dp/subscribers'),
-                request('/dp/receivables'),
-                request('/dp/receipts'),
-                request('/dp/groups'),
-                request('/dp/payables'),
-                request('/dp/reports'),
-            ]);
-            const companyList = Array.isArray(companyRow) ? companyRow : (companyRow ? [companyRow] : []);
-            setCompanies(companyList.filter((row) => String(row.status || 'ACTIVE').toUpperCase() !== 'INACTIVE'));
-            setRoles(roleRows || []);
-            setEmployees(employeeRows || []);
-            setCategories(categoryRows || []);
-            setAccounts(accountRows || []);
-            setEntries(entryRows || []);
-            applyLiveSnapshot([
-                dash, subscriberRows, receivableRows, receiptRows, groupRows, payableRows, reportPayload,
-            ]);
-        } catch (err) {
-            setError(err.message || 'Failed to load Deepavali Chits');
-        } finally {
-            setLoading(false);
-        }
-    }, [applyLiveSnapshot, membershipId, request, token]);
+        await reloadKeys(keysForPath(pathRef.current));
+    }, [membershipId, reloadKeys, token]);
 
     useEffect(() => {
-        refreshAll();
-    }, [refreshAll]);
+        if (!token || !membershipId) return undefined;
+        if (!bootedRef.current) {
+            bootedRef.current = true;
+            request('/dp/bootstrap', { method: 'POST', body: {} }).catch(() => {});
+        }
+        let cancelled = false;
+        Promise.allSettled(keysForPath(location.pathname).map(loadKey)).then((results) => {
+            if (cancelled) return;
+            const failed = results.find((item) => item.status === 'rejected');
+            if (failed) setError(failed.reason?.message || 'Failed to load Deepavali Chits');
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [loadKey, location.pathname, membershipId, request, token]);
+
+    const neededKeys = keysForPath(location.pathname);
+    const loading = neededKeys.some((key) => !loaded[key]);
 
     const refreshLiveRef = useRef(refreshLive);
     refreshLiveRef.current = refreshLive;
