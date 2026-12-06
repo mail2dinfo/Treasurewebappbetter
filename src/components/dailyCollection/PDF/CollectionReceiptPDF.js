@@ -3,6 +3,14 @@ import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
 import DailyCollectionPDFHeader from './DailyCollectionPDFHeader';
 import { PDF_UNICODE_FONT } from '../../PDF/registerPdfUnicodeFont';
 
+const formatDcDueNo = (item) => {
+    const n = Number(item?.due_number);
+    const total = Number(item?.due_total);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    if (Number.isFinite(total) && total > 0) return `${n}/${total}`;
+    return String(n);
+};
+
 const styles = StyleSheet.create({
     page: {
         padding: 40,
@@ -124,6 +132,7 @@ const CollectionReceiptPDF = ({ receiptData = {}, companyData = {} }) => {
 
                 <Text style={styles.blockTitle}>Due & Payment Details</Text>
                 <View style={styles.fieldGrid}>
+                    <Field label="Due no." value={formatDcDueNo(receiptData)} />
                     <Field label="Due Date" value={receiptData.dueDate} />
                     <Field label="Due Amount" value={formatCurrency(receiptData.dueAmount)} />
                     <Field label="Amount Paid" value={formatCurrency(receiptData.amountPaid)} />

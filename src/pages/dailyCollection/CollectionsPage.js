@@ -9,6 +9,49 @@ import { pdf } from '@react-pdf/renderer';
 import CollectionsReportPDF from '../../components/dailyCollection/PDF/CollectionsReportPDF';
 import CollectionReceiptPDF from '../../components/dailyCollection/PDF/CollectionReceiptPDF';
 
+const formatDcDueNo = (item) => {
+    const n = Number(item?.due_number);
+    const total = Number(item?.due_total);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    if (Number.isFinite(total) && total > 0) return `${n}/${total}`;
+    return String(n);
+};
+
+const loanIdOf = (row) => row?.loan_id || row?.loan?.id || '';
+
+const dueDateKey = (value) => String(value || '').slice(0, 10);
+
+const withClientDueNumbers = (visibleRows, unpaidRows, totalsByLoanId) => {
+    const byLoan = {};
+    (unpaidRows || []).forEach((row) => {
+        const loanId = loanIdOf(row);
+        if (!loanId) return;
+        if (!byLoan[loanId]) byLoan[loanId] = [];
+        byLoan[loanId].push(row);
+    });
+    const rankById = {};
+    Object.entries(byLoan).forEach(([loanId, list]) => {
+        list.sort((a, b) => dueDateKey(a.due_date).localeCompare(dueDateKey(b.due_date)) || String(a.id).localeCompare(String(b.id)));
+        const fromLoan = Number(totalsByLoanId[loanId]);
+        const fromRow = Number(list[0]?.loan?.total_installments || list[0]?.due_total);
+        const total = (Number.isFinite(fromLoan) && fromLoan > 0)
+            ? fromLoan
+            : (Number.isFinite(fromRow) && fromRow > 0 ? fromRow : list.length);
+        const alreadyPaid = Math.max(0, total - list.length);
+        list.forEach((row, index) => {
+            rankById[row.id] = {
+                due_number: alreadyPaid + index + 1,
+                due_total: total,
+            };
+        });
+    });
+    return (visibleRows || []).map((row) => {
+        if (Number(row?.due_number) > 0 && Number(row?.due_total) > 0) return row;
+        const rank = rankById[row.id];
+        return rank ? { ...row, ...rank } : row;
+    });
+};
+
 const downloadPdfBlob = async (documentNode, fileName) => {
     const blob = await pdf(documentNode).toBlob();
     const url = URL.createObjectURL(blob);
@@ -99,19 +142,35 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                 ...(filters.disbursementDate ? { disbursement_date: filters.disbursementDate } : {}),
             });
 
-            const url = `${API_BASE_URL}/dc/receivables?${queryParams.toString()}`;
-            const res = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    Authorization: `Bearer ${user.results.token}`,
-                    "Content-Type": "application/json",
-                },
+            const headers = {
+                Authorization: `Bearer ${user.results.token}`,
+                "Content-Type": "application/json",
+            };
+            const allUnpaidParams = new URLSearchParams({
+                parent_membership_id: membershipId,
+                status: 'all',
+                ...(collectorScoped ? { collector_scope: '1' } : {}),
             });
+            const [res, allRes, loansRes] = await Promise.all([
+                fetch(`${API_BASE_URL}/dc/receivables?${queryParams.toString()}`, { method: 'GET', headers }),
+                fetch(`${API_BASE_URL}/dc/receivables?${allUnpaidParams.toString()}`, { method: 'GET', headers }),
+                fetch(`${API_BASE_URL}/dc/loans?parent_membership_id=${membershipId}`, { method: 'GET', headers }),
+            ]);
 
             if (res.ok) {
                 const data = await res.json();
                 const receivablesData = data.results || data.data || data || [];
-                const list = Array.isArray(receivablesData) ? receivablesData : [];
+                const visible = Array.isArray(receivablesData) ? receivablesData : [];
+                const allBody = allRes.ok ? await allRes.json().catch(() => ({})) : {};
+                const allRows = Array.isArray(allBody.results || allBody.data) ? (allBody.results || allBody.data) : visible;
+                const loansBody = loansRes.ok ? await loansRes.json().catch(() => ({})) : {};
+                const loans = Array.isArray(loansBody.results || loansBody.data) ? (loansBody.results || loansBody.data) : [];
+                const totalsByLoanId = {};
+                loans.forEach((loan) => {
+                    const total = Number(loan.total_installments);
+                    if (loan.id && Number.isFinite(total) && total > 0) totalsByLoanId[loan.id] = total;
+                });
+                const list = withClientDueNumbers(visible, allRows, totalsByLoanId);
                 setReceivables(list);
                 setSelectedReceivable((current) => {
                     if (!current) return current;
@@ -422,6 +481,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
             `Bill No: ${bill.billNumber ?? '-'}`,
             `Subscriber: ${bill.subscriberName || '-'}`,
             `Product / Loan: ${bill.productLabel || '-'}`,
+            `Due no: ${formatDcDueNo(bill)}`,
             `Due Date: ${bill.dueDate || '-'}`,
             `Due Amount: ${formatAmount(bill.dueAmount)}`,
             `Amount Paid: ${formatAmount(bill.amountPaid)}`,
@@ -547,6 +607,8 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                     repaymentMode: loan.payment_method || loan.repayment_mode || loan.tenure_mode || '',
                     disbursedDate: formatDisplayDate(loan.loan_disbursement_date || loan.disbursed_date),
                     outstandingAfter: Math.max(0, closingBefore - amountPaid),
+                    due_number: selectedReceivable.due_number,
+                    due_total: selectedReceivable.due_total || selectedReceivable.loan?.total_installments,
                     dueDate: formatDisplayDate(selectedReceivable.due_date),
                     dueAmount: dueAmountBefore,
                     amountPaid,
@@ -570,23 +632,6 @@ const CollectionsPage = ({ collectorScoped = false }) => {
             setIsPaying(false);
         }
     };
-
-    const loanProgressById = useMemo(() => {
-        const map = {};
-        receivables.forEach((r) => {
-            const loanId = r.loan_id || r.loan?.id;
-            if (!loanId) return;
-            if (!map[loanId]) map[loanId] = { paid: 0, total: 0 };
-            map[loanId].total += 1;
-            if (r.is_paid) map[loanId].paid += 1;
-        });
-        return map;
-    }, [receivables]);
-
-    const getLoanProgress = useCallback((loanId) => {
-        if (!loanId) return { paid: 0, total: 0 };
-        return loanProgressById[loanId] || { paid: 0, total: 0 };
-    }, [loanProgressById]);
 
     const handleDownloadCollectionsPdf = async () => {
         if (isDownloadingReport || filteredReceivables.length === 0) return;
@@ -843,7 +888,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                 <tr>
                                     <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Subscriber</th>
                                     <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Product</th>
-                                    <th className="px-6 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Collection Progress</th>
+                                    <th className="px-6 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Due no.</th>
                                     <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Amount</th>
                                     <th className="px-6 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Due Date</th>
                                     <th className="px-6 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Status</th>
@@ -893,8 +938,6 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                 ) : (
                                     pagination.pageItems.map((receivable) => {
                                         const status = getStatusBadge(receivable);
-                                        const loanId = receivable.loan_id || receivable.loan?.id;
-                                        const progress = getLoanProgress(loanId);
                                         return (
                                             <tr key={receivable.id} className="hover:bg-gray-50">
                                                 <td className="px-6 py-4">
@@ -931,18 +974,9 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
-                                                    {progress.total > 0 ? (
-                                                        <div className="flex flex-col items-center">
-                                                            <span className="text-sm font-medium text-gray-700">
-                                                                {progress.paid} / {progress.total} receivables
-                                                            </span>
-                                                            <span className="text-xs text-gray-500">
-                                                                completed
-                                                            </span>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-sm text-gray-400">N/A</span>
-                                                    )}
+                                                    <span className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+                                                        {formatDcDueNo(receivable)}
+                                                    </span>
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <span className="text-sm font-semibold text-gray-900">
@@ -1010,8 +1044,6 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                         )}
                         {!isLoading && !error && pagination.pageItems.map((receivable) => {
                             const status = getStatusBadge(receivable);
-                            const loanId = receivable.loan_id || receivable.loan?.id;
-                            const progress = getLoanProgress(loanId);
                             const name = receivable.subscriber?.name || receivable.subscriber?.firstname || receivable.subscriber?.dc_cust_name || 'N/A';
                             const phone = receivable.subscriber?.phone || receivable.subscriber?.dc_cust_phone || '';
                             return (
@@ -1040,12 +1072,10 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                             <p className="text-xs text-gray-500">Due</p>
                                             <p>{receivable.due_date ? new Date(receivable.due_date).toLocaleDateString('en-GB') : 'N/A'}</p>
                                         </div>
-                                        {progress.total > 0 && (
-                                            <div className="col-span-2">
-                                                <p className="text-xs text-gray-500">Progress</p>
-                                                <p>{progress.paid} / {progress.total} receivables</p>
-                                            </div>
-                                        )}
+                                        <div className="col-span-2">
+                                            <p className="text-xs text-gray-500">Due no.</p>
+                                            <p className="font-semibold">{formatDcDueNo(receivable)}</p>
+                                        </div>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         <button
@@ -1159,6 +1189,10 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                             <span className="font-semibold text-right">{receiptData.productLabel}</span>
                                         </div>
                                         <div className="flex justify-between gap-3">
+                                            <span className="text-gray-600">Due no.</span>
+                                            <span className="font-semibold">{formatDcDueNo(receiptData)}</span>
+                                        </div>
+                                        <div className="flex justify-between gap-3">
                                             <span className="text-gray-600">Due Date</span>
                                             <span className="font-semibold">{receiptData.dueDate}</span>
                                         </div>
@@ -1214,6 +1248,9 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                                     {selectedReceivable && (
                                         <div className="mb-4 p-3 bg-blue-50 rounded-lg">
                                             <div className="text-sm text-blue-800">
+                                                <strong>Due no.:</strong> {formatDcDueNo(selectedReceivable)}
+                                            </div>
+                                            <div className="text-sm text-blue-800 mt-1">
                                                 <strong>Due Amount:</strong> {formatAmount(selectedReceivable.due_amount || selectedReceivable.amount)}
                                             </div>
                                             <div className="text-xs text-blue-600 mt-1">
