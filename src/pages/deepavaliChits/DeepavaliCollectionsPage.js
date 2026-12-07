@@ -322,6 +322,20 @@ const DeepavaliCollectionsPage = () => {
     const [billResult, setBillResult] = useState(null);
     const [savingPay, setSavingPay] = useState(false);
     const [selectedLineKeys, setSelectedLineKeys] = useState([]);
+    const [loadPercent, setLoadPercent] = useState(10);
+    const waitingForRows = loading && !allRows.length;
+
+    useEffect(() => {
+        if (!waitingForRows) {
+            setLoadPercent(100);
+            return undefined;
+        }
+        setLoadPercent(10);
+        const timer = setInterval(() => {
+            setLoadPercent((current) => (current >= 90 ? 90 : current + 10));
+        }, 600);
+        return () => clearInterval(timer);
+    }, [waitingForRows]);
 
     const payAmountOf = (row, skipFine) => {
         const full = Number(row.closing_balance || 0);
@@ -730,7 +744,7 @@ const DeepavaliCollectionsPage = () => {
                 </div>
 
                 <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="hidden md:block overflow-x-auto">
+                    <div className={`hidden md:block overflow-x-auto ${waitingForRows ? 'md:hidden' : ''}`}>
                         <table className="w-full min-w-[800px]">
                             <thead className="bg-gray-50 border-b border-gray-200">
                                 <tr>
@@ -805,7 +819,7 @@ const DeepavaliCollectionsPage = () => {
                             )}
                         </table>
                     </div>
-                    <div className="md:hidden divide-y divide-gray-100">
+                    <div className={`md:hidden divide-y divide-gray-100 ${waitingForRows ? 'hidden' : ''}`}>
                         {pagination.pageItems.map((row) => {
                             const status = rowStatus(row);
                             const total = Number(row.due_amount || 0) + Number(row.fine_amount || 0) + Number(row.arrears_amount || 0);
@@ -844,8 +858,18 @@ const DeepavaliCollectionsPage = () => {
                             );
                         })}
                     </div>
-                    {loading && !allRows.length && (
-                        <p className="px-4 py-8 text-sm text-gray-500 text-center">Loading receivables…</p>
+                    {waitingForRows && (
+                        <div className="px-6 py-14 flex flex-col items-center gap-4">
+                            <p className="text-sm font-medium text-gray-700">Loading receivables</p>
+                            <p className="text-4xl font-bold text-red-600 tabular-nums">{loadPercent}%</p>
+                            <div className="w-full max-w-md h-3 rounded-full bg-gray-100 overflow-hidden">
+                                <div
+                                    className="h-full bg-red-500 transition-all duration-500"
+                                    style={{ width: `${loadPercent}%` }}
+                                />
+                            </div>
+                            <p className="text-xs text-gray-500">Fetching dues from the server</p>
+                        </div>
                     )}
                     {pagination.totalItems > 0 && (
                         <div className="md:hidden grid grid-cols-3 gap-2 text-center text-xs px-4 py-3 border-t-2 border-gray-200 bg-gray-50">
