@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDcLedgerContext } from '../../context/dailyCollection/dcLedgerContext';
 import { FiPlus, FiDollarSign, FiTrendingUp, FiCalendar, FiRefreshCw } from 'react-icons/fi';
 import Loading from '../../components/Loading';
@@ -46,9 +46,9 @@ const DcLedgerPage = () => {
     useEffect(() => {
         fetchAccounts();
         fetchSummary();
-        fetchEntries(filters);
+        fetchEntries();
         fetchLedgerCategories();
-    }, [fetchAccounts, fetchSummary, fetchLedgerCategories]);
+    }, [fetchAccounts, fetchSummary, fetchEntries, fetchLedgerCategories]);
 
     // Listen for loan deletion events and refresh accounts (to update balances)
     useEffect(() => {
@@ -65,11 +65,6 @@ const DcLedgerPage = () => {
             window.removeEventListener('loanDeleted', handleLoanDeleted);
         };
     }, [fetchAccounts]);
-
-    useEffect(() => {
-        fetchEntries(filters);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters]);
 
     const handleCreateAccount = async (e) => {
         e.preventDefault();
@@ -95,7 +90,7 @@ const DcLedgerPage = () => {
                 description: '',
                 payment_date: new Date().toISOString().split('T')[0]
             });
-            fetchEntries(filters);
+            fetchEntries();
             fetchSummary();
         }
     };
@@ -114,12 +109,36 @@ const DcLedgerPage = () => {
         });
     };
 
+    const entryDay = (entry) => String(entry.payment_date || entry.created_at || '').slice(0, 10);
+
+    const filteredEntries = useMemo(() => (entries || []).filter((entry) => {
+        const accountId = String(entry.dc_ledger_accounts_id || entry.account?.id || '');
+        if (filters.account_id && accountId !== String(filters.account_id)) return false;
+        if (filters.category && String(entry.category || '') !== String(filters.category)) return false;
+        const day = entryDay(entry);
+        if (filters.start_date && day < filters.start_date) return false;
+        if (filters.end_date && day > filters.end_date) return false;
+        return true;
+    }), [entries, filters]);
+
+    const categoryOptions = useMemo(() => {
+        const names = new Set(['Loan Disbursement', 'Collection', 'Income']);
+        (ledgerCategories || []).forEach((row) => {
+            const name = row.category_name || row.name;
+            if (name) names.add(name);
+        });
+        (entries || []).forEach((entry) => {
+            if (entry.category) names.add(entry.category);
+        });
+        return [...names].sort((a, b) => a.localeCompare(b));
+    }, [ledgerCategories, entries]);
+
     const isCreditEntry = (entry) => parseFloat(entry.amount || 0) >= 0;
-    const totalCredit = (entries || []).reduce((sum, entry) => {
+    const totalCredit = filteredEntries.reduce((sum, entry) => {
         const amount = parseFloat(entry.amount || 0);
         return amount >= 0 ? sum + amount : sum;
     }, 0);
-    const totalDebit = (entries || []).reduce((sum, entry) => {
+    const totalDebit = filteredEntries.reduce((sum, entry) => {
         const amount = parseFloat(entry.amount || 0);
         return amount < 0 ? sum + Math.abs(amount) : sum;
     }, 0);
@@ -417,10 +436,9 @@ const DcLedgerPage = () => {
                                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                                 >
                                     <option value="">All Categories</option>
-                                    <option value="Loan Disbursement">Loan Disbursement</option>
-                                    <option value="Collection">Collection</option>
-                                    <option value="Expense">Expense</option>
-                                    <option value="Income">Income</option>
+                                    {categoryOptions.map((name) => (
+                                        <option key={name} value={name}>{name}</option>
+                                    ))}
                                 </select>
 
                                 <input
@@ -441,10 +459,10 @@ const DcLedgerPage = () => {
                             </div>
                         </div>
 
-                        {entries.length > 0 ? (
+                        {filteredEntries.length > 0 ? (
                             <div>
                                 <div className="md:hidden space-y-3 mb-3">
-                                    {entries.map((entry) => {
+                                    {filteredEntries.map((entry) => {
                                         const amount = Math.abs(parseFloat(entry.amount || 0));
                                         const credit = isCreditEntry(entry);
                                         return (
@@ -471,7 +489,7 @@ const DcLedgerPage = () => {
                                         );
                                     })}
                                     <div className="bg-gray-50 rounded-xl border border-gray-200 p-4 flex items-center justify-between text-sm">
-                                        <span className="font-semibold text-gray-800">Total ({entries.length})</span>
+                                        <span className="font-semibold text-gray-800">Total ({filteredEntries.length})</span>
                                         <div className="text-right">
                                             <p className="font-bold text-green-700">CR {formatCurrency(totalCredit)}</p>
                                             <p className="font-bold text-red-700">DB {formatCurrency(totalDebit)}</p>
@@ -492,7 +510,7 @@ const DcLedgerPage = () => {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-200">
-                                            {entries.map((entry) => {
+                                            {filteredEntries.map((entry) => {
                                                 const amount = Math.abs(parseFloat(entry.amount || 0));
                                                 const credit = isCreditEntry(entry);
                                                 return (
@@ -539,7 +557,7 @@ const DcLedgerPage = () => {
                                         <tfoot className="bg-gray-50">
                                             <tr>
                                                 <td colSpan="3" className="px-6 py-3 text-sm font-semibold text-gray-800">
-                                                    Total ({entries.length} entries)
+                                                    Total ({filteredEntries.length} entries)
                                                 </td>
                                                 <td className="px-6 py-3 text-right text-sm font-bold text-green-700">
                                                     {formatCurrency(totalCredit)}
@@ -559,9 +577,13 @@ const DcLedgerPage = () => {
                                 <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <span className="text-4xl">📝</span>
                                 </div>
-                                <h3 className="text-xl font-semibold text-gray-800 mb-2">No Ledger Entries</h3>
+                                <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                                    {entries.length ? 'No matching entries' : 'No Ledger Entries'}
+                                </h3>
                                 <p className="text-gray-600 mb-6">
-                                    Record a credit or debit, or collect a payment, to see entries here
+                                    {entries.length
+                                        ? 'No ledger entries match the selected account, category, or dates.'
+                                        : 'Record a credit or debit, or collect a payment, to see entries here'}
                                 </p>
                                 <button
                                     onClick={() => setShowEntryForm(true)}
