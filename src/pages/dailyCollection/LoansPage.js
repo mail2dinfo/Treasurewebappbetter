@@ -816,6 +816,12 @@ const LoansPage = () => {
                         onClose={() => {
                             setShowLoanDetails(false);
                             setSelectedLoan(null);
+                            fetchLoans();
+                        }}
+                        onForeclosed={() => {
+                            setShowLoanDetails(false);
+                            setSelectedLoan(null);
+                            fetchLoans();
                         }}
                     />
                 )}
