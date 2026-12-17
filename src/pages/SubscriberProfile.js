@@ -8,7 +8,7 @@ import { PDFDownloadLink } from '@react-pdf/renderer';
 import { FiDownload } from 'react-icons/fi';
 import SubscriberProfilePdf from '../components/PDF/SubscriberProfilePdf';
 import AvatarUploader from '../components/AvatarUploader';
-import Alert from '../components/Alert';
+import { toast } from 'react-toastify';
 import EditableField from '../components/EditableField'
 import Select from 'react-select';
 import FixedMapPicker from '../components/FixedMapPicker';
@@ -52,12 +52,38 @@ const SubscriberProfile = () => {
   //start of PDF generation code
   const userCompany = user?.results?.userCompany;
 
-  //show Alert button
-  const [list] = useState([]);
   const [alert, setAlert] = useState({ show: false, msg: '', type: '' });
 
   const showAlert = (show = false, type = '', msg = '') => {
-    setAlert({ show, type, msg });
+    const message = typeof msg === 'string' ? msg : (msg ? String(msg) : '');
+    setAlert({ show, type, msg: message });
+    if (show && message) {
+      if (type === 'danger') toast.error(message);
+      else toast.success(message);
+    }
+  };
+
+  useEffect(() => {
+    if (!alert.show) return undefined;
+    const timeout = setTimeout(() => {
+      setAlert({ show: false, msg: '', type: '' });
+    }, 4000);
+    return () => clearTimeout(timeout);
+  }, [alert.show, alert.msg, alert.type]);
+
+  const sectionSaveLabel = (section) => {
+    const labels = {
+      personalDetails: 'Personal details',
+      imageDetails: 'Photo',
+      regionDetails: 'Region',
+      addressDetails: 'Address',
+      bankDetails: 'Bank details',
+      financeDetails: 'Finance details',
+      nomineeDetails: 'Nominee details',
+      businessDetails: 'Business details',
+      dependents: 'Dependents',
+    };
+    return labels[section] || 'Details';
   };
   // image upload
   const [selectedImage, setSelectedImage] = useState(null);
@@ -112,7 +138,7 @@ const SubscriberProfile = () => {
         return false;
       }
 
-      showAlert(true, 'success', responseData.message);
+      showAlert(true, 'success', 'Photo saved');
       setPdfGenerating(true);
       return true;
 
@@ -350,7 +376,18 @@ const SubscriberProfile = () => {
     if (editState[section]) {
       // Edit mode is active → attempt to save
       try {
-        const updatedData = extractSectionData(section);
+        let updatedData = extractSectionData(section);
+        if (section === 'addressDetails') {
+          const optionalCoord = (value) => {
+            if (value === null || value === undefined || String(value).trim() === '') return null;
+            return value;
+          };
+          updatedData = {
+            ...updatedData,
+            latitude: optionalCoord(updatedData.latitude),
+            longitude: optionalCoord(updatedData.longitude),
+          };
+        }
         console.log('mattu')
         console.log(updatedData)
         const response = await fetch(`${API_BASE_URL}/subscribers/${subscriberId}/section`, {
@@ -367,7 +404,7 @@ const SubscriberProfile = () => {
           return;
         }
 
-        showAlert(true, 'success', responseData.message);
+        showAlert(true, 'success', `${sectionSaveLabel(section)} saved`);
         setPdfGenerating(true);
         await fetchSubscriberData({ silent: true });
       } catch (error) {
@@ -412,9 +449,9 @@ const SubscriberProfile = () => {
       });
 
       if (response.ok) {
-        const responseData = await response.json();
-        showAlert(responseData.message);
-
+        await response.json();
+        setEditState((prev) => ({ ...prev, regionDetails: false }));
+        showAlert(true, 'success', 'Region saved');
       } else {
         const errorData = await response.json();
         showAlert(true, 'danger', errorData.message);
@@ -977,6 +1014,11 @@ const SubscriberProfile = () => {
       </div>
 
       <div className="profile-content">
+        {alert.show && alert.msg && (
+          <p className={`subscriber-save-alert ${alert.type === 'danger' ? 'is-danger' : 'is-success'}`} role="status">
+            {alert.msg}
+          </p>
+        )}
         <div className="subscriber-profile-hero">
           <div>
             <h1>
@@ -1115,7 +1157,6 @@ const SubscriberProfile = () => {
             <button className="edit-button" onClick={() => toggleSectionEdit('personalDetails')}>
               {editState.personalDetails ? 'Save' : 'Edit'}
             </button>
-            {alert.show && <Alert {...alert} removeAlert={showAlert} list={list} />}
             {personalFields.map(({ label, key, readOnly }) => (
               <EditableField
                 key={key}
@@ -1135,8 +1176,11 @@ const SubscriberProfile = () => {
           <div className="sections">
             <h2>Region Details</h2>
             <button className="edit-button" onClick={() => {
-              if (editState.regionDetails) saveRegionDetails();
-              toggleSectionEdit('regionDetails');
+              if (editState.regionDetails) {
+                saveRegionDetails();
+                return;
+              }
+              setEditState((prev) => ({ ...prev, regionDetails: true }));
             }}>
               {editState.regionDetails ? 'Save' : 'Edit'}
             </button>
