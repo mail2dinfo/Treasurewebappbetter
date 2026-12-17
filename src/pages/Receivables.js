@@ -47,6 +47,7 @@ const Receivable = () => {
   // Filter states
   const [groupFilter, setGroupFilter] = useState("");
   const [subscriberFilter, setSubscriberFilter] = useState("");
+  const [auctionDateFilter, setAuctionDateFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState(""); // if you want to implement area filter too
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [sortKey, setSortKey] = useState(null);
@@ -65,6 +66,16 @@ const Receivable = () => {
       month: "short",
       year: "numeric",
     });
+  };
+
+  const toAuctionDateKey = (dateStr) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr).slice(0, 10);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   };
 
   const isValidUserImage = (url) => {
@@ -142,15 +153,16 @@ const Receivable = () => {
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }, [receivables]);
 
-  const filteredReceivables = receivables.filter(({ group_name, group_id, name, area, aob }) => {
+  const filteredReceivables = receivables.filter(({ group_name, group_id, name, area, aob, auct_date }) => {
     const groupKey = String(group_id || group_name || '');
     const groupChipMatch = !selectedGroupId || groupKey === selectedGroupId;
     const groupSearchMatch = !groupFilter || (group_name || '').toLowerCase().includes(groupFilter.toLowerCase());
     const subscriberMatch = !subscriberFilter || (name || '').toLowerCase().includes(subscriberFilter.toLowerCase());
+    const auctionDateMatch = !auctionDateFilter || toAuctionDateKey(auct_date) === auctionDateFilter;
     const areaValue = area || aob || '';
     const areaMatch = !areaFilter || areaValue.toLowerCase().includes(areaFilter.toLowerCase());
 
-    return groupChipMatch && groupSearchMatch && subscriberMatch && areaMatch;
+    return groupChipMatch && groupSearchMatch && subscriberMatch && auctionDateMatch && areaMatch;
   });
 
   const toggleSort = (key) => {
@@ -251,11 +263,12 @@ const Receivable = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [groupFilter, subscriberFilter, areaFilter, selectedGroupId, pageSize, sortKey, sortDir]);
+  }, [groupFilter, subscriberFilter, auctionDateFilter, areaFilter, selectedGroupId, pageSize, sortKey, sortDir]);
 
   const clearFilters = () => {
     setGroupFilter("");
     setSubscriberFilter("");
+    setAuctionDateFilter("");
     setAreaFilter("");
     setSelectedGroupId("");
     setCurrentPage(1);
@@ -921,7 +934,7 @@ const Receivable = () => {
 
             {/* Filters */}
             <div className="p-3 sm:p-4 md:p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-4">
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <FiSearch className="h-5 w-5 text-gray-400" />
@@ -944,6 +957,19 @@ const Receivable = () => {
                     placeholder="Search by subscriber name"
                     value={subscriberFilter}
                     onChange={(e) => setSubscriberFilter(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-custom-red focus:border-transparent transition-all duration-200 text-sm sm:text-base"
+                  />
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <FiCalendar className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Auction date"
+                    value={auctionDateFilter}
+                    onChange={(e) => setAuctionDateFilter(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-custom-red focus:border-transparent transition-all duration-200 text-sm sm:text-base"
                   />
                 </div>
@@ -980,7 +1006,7 @@ const Receivable = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <span>Showing {filteredReceivables.length} of {receivables.length} receivables</span>
-                    {(groupFilter || subscriberFilter || areaFilter || selectedGroupId) && (
+                    {(groupFilter || subscriberFilter || auctionDateFilter || areaFilter || selectedGroupId) && (
                       <span className="text-custom-red font-medium">Filters applied</span>
                     )}
                   </div>
@@ -1061,7 +1087,7 @@ const Receivable = () => {
                   : "No receivables match your current filter criteria."
                 }
               </p>
-              {(groupFilter || subscriberFilter || areaFilter || selectedGroupId) && (
+              {(groupFilter || subscriberFilter || auctionDateFilter || areaFilter || selectedGroupId) && (
                 <button
                   onClick={clearFilters}
                   className="px-6 py-2 bg-custom-red text-white rounded-lg hover:bg-red-600 transition-colors duration-200"
