@@ -8,12 +8,42 @@ import { useUserContext } from '../context/user_context';
 import { useGroupDetailsContext } from '../context/group_context';
 import { useHistory } from 'react-router-dom';
 import "../style/YourDue.css";
+import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 
 
 const formatDate = (dateString) => {
     if (!dateString) return '';
     const options = { year: 'numeric', month: '2-digit', day: '2-digit' };
     return new Date(dateString).toLocaleDateString(undefined, options);
+};
+
+const ticketBase = (raw) => {
+    const match = String(raw || '').trim().toUpperCase().match(/^(\d+)/);
+    return match ? match[1] : '';
+};
+
+const fullSubscriberCount = (subscribers = []) => {
+    const bases = new Set();
+    let looseShares = 0;
+    subscribers.forEach((row) => {
+        const base = ticketBase(row.accountshare_id);
+        if (base) {
+            bases.add(base);
+            return;
+        }
+        const pct = Number(row.accountshare_percentage);
+        looseShares += Number.isFinite(pct) && pct > 0 ? pct / 100 : 1;
+    });
+    const total = Math.round(bases.size + looseShares);
+    return total > 0 ? total : 0;
+};
+
+const endDateFromStartAndTenure = (startValue, tenure) => {
+    const months = Number(tenure);
+    const match = String(startValue || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match || !Number.isFinite(months) || months < 1) return '';
+    const end = new Date(Number(match[1]), Number(match[2]) - 1 + (months - 1), Number(match[3]));
+    return end.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
 };
 
 const normalizeAmount = (value) => {
@@ -68,6 +98,14 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
     const [expandedRowIndex, setExpandedRowIndex] = useState(null);
     const [downloadingBillId, setDownloadingBillId] = useState(null);
     const companyForPdf = Array.isArray(userCompany) ? userCompany[0] : userCompany;
+    const groupInfo = groupData?.results || groupData || {};
+    const groupStartRaw = groupInfo.startDate || groupInfo.start_date || '';
+    const formattedGroupStart = formatDate(groupStartRaw) || 'N/A';
+    const formattedGroupEnd = formatDate(groupInfo.endDate || groupInfo.end_date)
+        || endDateFromStartAndTenure(groupStartRaw, groupInfo.totalTenture || groupInfo.tenure)
+        || 'N/A';
+    const dueTotal = fullSubscriberCount(groupInfo.groupSubcriberResult || groupInfo.groupSubscriberResult || []);
+    const groupAccounts = groupInfo.groupAccountResult || [];
 
     const toggleExpandRow = (index) => {
         setExpandedRowIndex(expandedRowIndex === index ? null : index);
@@ -259,12 +297,15 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                 <div className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
                     {/* Table Header - Desktop Only */}
                     <div className="hidden md:block bg-custom-red text-white rounded-lg overflow-hidden">
-                        <div className="grid grid-cols-7 gap-4 px-6 py-4 font-semibold text-sm uppercase tracking-wide">
+                        <div className="grid grid-cols-8 gap-4 px-6 py-4 font-semibold text-sm uppercase tracking-wide">
                             <div className="flex items-center gap-1">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                                 <span>Auction Date</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <span>Due no.</span>
                             </div>
                             <div className="flex items-center gap-1">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -331,6 +372,21 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                 .join(', ') || '—';
                             const groupName = groupData?.results?.groupName || groupData?.groupName || 'N/A';
                             const rowKey = groupaccountid || `${auct_date}-${index}`;
+                            const matchedAccount = groupAccounts.find(
+                                (account) => String(account.grpAccountId) === String(groupaccountid)
+                            );
+                            const sequence = Number(matchedAccount?.sno);
+                            const dueNumber = Number.isFinite(sequence) && sequence > 0
+                                ? sequence
+                                : accountWiseData
+                                    .map((row) => row.auct_date)
+                                    .filter((date, dateIndex, dates) => dates.indexOf(date) === dateIndex)
+                                    .sort()
+                                    .indexOf(auct_date) + 1;
+                            const dueNoLabel = formatReceivableDueNo({
+                                due_number: dueNumber,
+                                due_total: dueTotal,
+                            });
 
                             const renderPaymentDownloads = () => {
                                 if (!paymentsList.length) return null;
@@ -384,7 +440,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                             return (
                                 <div key={rowKey}>
                                     {/* Desktop View */}
-                                    <div className="hidden md:grid grid-cols-7 gap-4 px-6 py-4 text-sm border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
+                                    <div className="hidden md:grid grid-cols-8 gap-4 px-6 py-4 text-sm border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
                                         <div className="text-gray-700 flex items-center">
                                             {paymentsList.length > 0 && (
                                                 <button
@@ -396,6 +452,10 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                 </button>
                                             )}
                                             {formattedAuctionDate}
+                                        </div>
+
+                                        <div className="font-semibold text-gray-900 flex items-center whitespace-nowrap">
+                                            {dueNoLabel}
                                         </div>
 
                                         <div className="flex items-center">
@@ -438,7 +498,9 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                             paymentDate: paymentDateLabel,
                                                             groupName,
                                                             amount: groupData?.results?.amount || groupData?.amount || 'N/A',
-                                                            startDate: formatDate(groupData?.results?.startDate) || formatDate(groupData?.results?.start_date) || formatDate(groupData?.startDate) || formatDate(groupData?.start_date) || 'N/A',
+                                                            startDate: formattedGroupStart,
+                                                            endDate: formattedGroupEnd,
+                                                            dueNo: dueNoLabel,
                                                         }}
                                                         companyData={companyForPdf}
                                                     />
@@ -495,6 +557,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                     <h3 className="text-lg font-semibold text-gray-900">{name}</h3>
                                                 </div>
                                                 <p className="text-sm text-gray-600">{formattedAuctionDate}</p>
+                                                <p className="text-sm font-semibold text-gray-800">Due no.: {dueNoLabel}</p>
                                             </div>
                                         </div>
 
@@ -530,7 +593,9 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                             paymentDate: paymentDateLabel,
                                                             groupName,
                                                             amount: groupData?.results?.amount || groupData?.amount || 'N/A',
-                                                            startDate: formatDate(groupData?.results?.startDate) || formatDate(groupData?.results?.start_date) || formatDate(groupData?.startDate) || formatDate(groupData?.start_date) || 'N/A',
+                                                            startDate: formattedGroupStart,
+                                                            endDate: formattedGroupEnd,
+                                                            dueNo: dueNoLabel,
                                                         }}
                                                         companyData={companyForPdf}
                                                     />

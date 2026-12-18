@@ -74,6 +74,8 @@ const AuctionWinnerReceiptPdf = ({ winnerData = {}, companyData = {} }) => {
     groupName = '',
     amount = '',
     startDate = '',
+    endDate = '',
+    dueNo = '',
     winnerName = '',
     prizeMoney = '',
     paymentMode = '',
@@ -109,6 +111,14 @@ const AuctionWinnerReceiptPdf = ({ winnerData = {}, companyData = {} }) => {
           <View style={styles.row}>
             <Text style={styles.label}>Start Date:</Text>
             <Text style={styles.value}>{startDate}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>End Date:</Text>
+            <Text style={styles.value}>{endDate || '—'}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Due no.:</Text>
+            <Text style={styles.value}>{dueNo || '—'}</Text>
           </View>
         </View>
 
