@@ -79,6 +79,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
         try {
             await downloadPdfDocument(
                 <ReceivableReceitPdf
+                    title="Payable Details"
                     receivableData={{
                         subscriberName: name,
                         billNumber: payment.id,

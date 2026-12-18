@@ -118,7 +118,7 @@ const formatCurrency = (amount) => {
 
 
 
-const ReceivableReceitPdf = ({ receivableData = {}, companyData = {} }) => {
+const ReceivableReceitPdf = ({ receivableData = {}, companyData = {}, title = 'Receivable Details' }) => {
     const today = new Date().toLocaleDateString();
     const billNumberRaw = receivableData.billNumber ?? receivableData.receiptId;
     const billNumber =
@@ -134,7 +134,7 @@ const ReceivableReceitPdf = ({ receivableData = {}, companyData = {} }) => {
 
                 {/* Section Title with Date */}
                 <View style={styles.sectionTitleRow}>
-                    <Text style={styles.sectionTitle}>Receivable Details</Text>
+                    <Text style={styles.sectionTitle}>{title}</Text>
                     <View style={styles.headerMetaColumn}>
                         <Text style={styles.billDateInline}>Billno: {billNumber}</Text>
                         <Text style={styles.billDateInline}>Bill Date: {today}</Text>

@@ -237,6 +237,7 @@ const Payables = () => {
                     key={`payable-payment-${payment.id}`}
                     document={
                       <ReceivableReceitPdf
+                        title="Payable Details"
                         receivableData={{
                           subscriberName: person.name,
                           billNumber: payment.id,
