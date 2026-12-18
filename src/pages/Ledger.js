@@ -81,10 +81,11 @@ const LedgerPage = () => {
       return;
     }
 
-    const headers = ["Date", "Account", "Discription", "Amount", "Type", "Category"];
+    const headers = ["Date", "Bill no.", "Account", "Discription", "Amount", "Type", "Category"];
 
     const rows = entriesArray.map((entry) => [
       entry.transacted_date ?? "",
+      entry.receipt_id || entry.payment_id || "",
       entry.account?.account_name ?? "",
       entry.description ?? "",
       entry.amount ?? "",
@@ -116,6 +117,7 @@ const LedgerPage = () => {
 
   const pdfHeaders = [
     { title: "Date", value: "date" },
+    { title: "Bill no.", value: "bill_no" },
     { title: "Account", value: "account" },
     { title: "Category", value: "category" },
     { title: "CR Amount", value: "credit" },
@@ -126,6 +128,7 @@ const LedgerPage = () => {
   const pdfRows = useMemo(() => {
     const rows = entriesArray.map((entry) => ({
       date: formatPdfDate(entry.transacted_date),
+      bill_no: entry.receipt_id || entry.payment_id || "",
       account: entry.account?.account_name || "",
       category: entry.category || "",
       credit: entry.entry_type === "CREDIT"
@@ -145,6 +148,7 @@ const LedgerPage = () => {
         .reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
       rows.push({
         date: "TOTAL",
+        bill_no: "",
         account: "",
         category: `${entriesArray.length} entries`,
         credit: totalCredit.toLocaleString("en-IN"),

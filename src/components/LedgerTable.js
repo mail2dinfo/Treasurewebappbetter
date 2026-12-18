@@ -9,6 +9,8 @@ const formatDate = (value) => {
 
 const formatAmount = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
+const ledgerBillNumber = (entry) => entry?.receipt_id || entry?.payment_id || "";
+
 export const isFlaggedLedgerEntry = (entry) => {
   const text = `${entry?.description || ""} ${entry?.category || ""} ${entry?.sub_category || ""}`;
   return /reversal|incorrect|correction|wrong entry|reverse:/i.test(text);
@@ -108,6 +110,9 @@ const LedgerTable = ({ entries: propEntries }) => {
                 <div className="min-w-0">
                   <p className="ledger-entry-account">{entry.account?.account_name || "—"}</p>
                   <p className="ledger-entry-date">{formatDate(entry.transacted_date)}</p>
+                  {ledgerBillNumber(entry) && (
+                    <p className="ledger-entry-date">Bill no. {ledgerBillNumber(entry)}</p>
+                  )}
                 </div>
                 <span className={`ledger-type-pill ${entry.entry_type === "CREDIT" ? "is-credit" : "is-debit"}`}>
                   {entry.entry_type === "CREDIT" ? "CR" : "DB"} {formatAmount(entry.amount)}
@@ -132,6 +137,7 @@ const LedgerTable = ({ entries: propEntries }) => {
           <thead>
             <tr>
               <th>Date</th>
+              <th>Bill no.</th>
               <th>Account name</th>
               <th>Category</th>
               <th>CR amount</th>
@@ -149,6 +155,7 @@ const LedgerTable = ({ entries: propEntries }) => {
                   title={flagged ? "Flagged reversal / incorrect / correction entry" : undefined}
                 >
                   <td>{formatDate(entry.transacted_date)}</td>
+                  <td>{ledgerBillNumber(entry) || "—"}</td>
                   <td className="ledger-account-cell">{entry.account?.account_name || "-"}</td>
                   <td>{entry.category}</td>
                   <td className="ledger-credit-cell">
@@ -157,7 +164,7 @@ const LedgerTable = ({ entries: propEntries }) => {
                   <td className="ledger-debit-cell">
                     {entry.entry_type === "DEBIT" ? formatAmount(entry.amount) : "—"}
                   </td>
-                  <td>{entry.description}</td>
+                  <td>{entry.description || "—"}</td>
                 </tr>
               );
             })}
