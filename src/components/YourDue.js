@@ -105,7 +105,18 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
         || endDateFromStartAndTenure(groupStartRaw, groupInfo.totalTenture || groupInfo.tenure)
         || 'N/A';
     const dueTotal = fullSubscriberCount(groupInfo.groupSubcriberResult || groupInfo.groupSubscriberResult || []);
-    const groupAccounts = groupInfo.groupAccountResult || [];
+    const payableDueNumbers = new Map(
+        accountWiseData
+            .map((row, index) => ({ row, index }))
+            .sort((a, b) => {
+                const dateCompare = String(a.row.auct_date || '').localeCompare(String(b.row.auct_date || ''));
+                if (dateCompare !== 0) return dateCompare;
+                const createdCompare = String(a.row.payable_created_at || '').localeCompare(String(b.row.payable_created_at || ''));
+                if (createdCompare !== 0) return createdCompare;
+                return a.index - b.index;
+            })
+            .map((item, position) => [item.index, position + 1])
+    );
 
     const toggleExpandRow = (index) => {
         setExpandedRowIndex(expandedRowIndex === index ? null : index);
@@ -372,19 +383,8 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                 .join(', ') || '—';
                             const groupName = groupData?.results?.groupName || groupData?.groupName || 'N/A';
                             const rowKey = groupaccountid || `${auct_date}-${index}`;
-                            const matchedAccount = groupAccounts.find(
-                                (account) => String(account.grpAccountId) === String(groupaccountid)
-                            );
-                            const sequence = Number(matchedAccount?.sno);
-                            const dueNumber = Number.isFinite(sequence) && sequence > 0
-                                ? sequence
-                                : accountWiseData
-                                    .map((row) => row.auct_date)
-                                    .filter((date, dateIndex, dates) => dates.indexOf(date) === dateIndex)
-                                    .sort()
-                                    .indexOf(auct_date) + 1;
                             const dueNoLabel = formatReceivableDueNo({
-                                due_number: dueNumber,
+                                due_number: payableDueNumbers.get(index),
                                 due_total: dueTotal,
                             });
 
