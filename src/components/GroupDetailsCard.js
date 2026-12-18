@@ -5,6 +5,7 @@ import Alert from "../components/Alert";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { useUserContext } from "../context/user_context";
 import { usePlatformAccess } from "../context/platformAccess_context";
+import { getChitBasePath } from '../utils/chitBasePath';
 import { Gavel } from "lucide-react";
 
 const GroupDetailsCard = ({
@@ -33,9 +34,7 @@ const GroupDetailsCard = ({
     // const { subscriber } = React.useContext(SubContext);
     const history = useHistory();
     const locationDetails = useLocation();
-    const basePath = locationDetails.pathname.startsWith('/chit-fund/manager')
-        ? '/chit-fund/manager'
-        : '/chit-fund/user';
+    const basePath = getChitBasePath(locationDetails.pathname);
     const isManagerPath = basePath === '/chit-fund/manager';
     const canViewReceivables = !isManagerPath || platform.hasAnyPermission([
         'chit_receivables_view',
@@ -161,7 +160,7 @@ const GroupDetailsCard = ({
                     {isFlexible ? (
                         <>
                             <div className="text-center">
-                                <div className={`${circleSize} bg-gradient-to-br from-teal-500 to-teal-700 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg px-2`}>
+                                <div className={`${circleSize} bg-gradient-to-br from-red-500 to-red-700 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg px-2`}>
                                     <span className={circleText}>
                                         {payablesSettled || 0} / {payablesTotal || 0}
                                     </span>

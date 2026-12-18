@@ -1,7 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import ReactDOM from 'react-dom';
+import { useSubscriberContext } from '../../../context/subscriber/SubscriberContext';
+import { buildChitUserPaySheet, copyText } from '../../../utils/phonePePay';
 
 const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, groupAccountId }) => {
 
+    const { user } = useSubscriberContext();
     const {
         groupTransactionInfo,
         transactionInfo,
@@ -10,6 +14,23 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
 
     // State for sorting
     const [sortConfig, setSortConfig] = useState({ key: 'sno', direction: 'asc' });
+    const [paySheet, setPaySheet] = useState(null);
+    const [payCopied, setPayCopied] = useState(false);
+    const paySheetLockRef = useRef(false);
+
+    const openPaySheet = (amount, note) => {
+        paySheetLockRef.current = true;
+        setPayCopied(false);
+        setPaySheet(buildChitUserPaySheet(groupDetails, user, amount, note));
+        window.setTimeout(() => {
+            paySheetLockRef.current = false;
+        }, 700);
+    };
+
+    const closePaySheet = () => {
+        if (paySheetLockRef.current) return;
+        setPaySheet(null);
+    };
 
     // Function to handle column header click for sorting
     const handleSort = (key) => {
@@ -112,20 +133,7 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
 
     const renderFlexibleDues = (title) => {
         const dueData = transactionInfo || groupDetails?.transactionInfo || [];
-        const byDue = {};
-        (dueData || []).forEach((row) => {
-            const key = String(row.dueNumber || row.auctiondate || '');
-            const status = row.status === 'Success' ? 'Paid' : (row.status || 'Due');
-            if (!byDue[key] || status === 'Due') {
-                byDue[key] = {
-                    dueMonth: row.auctiondate,
-                    dueNumber: row.dueNumber,
-                    amount: row.amount || row.receivableAmount || 0,
-                    status,
-                };
-            }
-        });
-        const rows = Object.values(byDue).sort((a, b) => Number(a.dueNumber || 0) - Number(b.dueNumber || 0));
+        const rows = getDueBreakdowns(dueData);
 
         if (!rows.length) {
             return (
@@ -140,7 +148,7 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
 
         return (
             <div className="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-100">
-                <div className="bg-gradient-to-r from-teal-600 to-teal-700 text-white p-4">
+                <div className="bg-gradient-to-r from-red-600 to-red-700 text-white p-4">
                     <h3 className="text-xl font-bold text-center">{title}</h3>
                 </div>
                 <div className="overflow-x-auto">
@@ -149,23 +157,27 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
                             <tr>
                                 <th className="px-4 py-3 text-left font-semibold text-gray-600">Due number</th>
                                 <th className="px-4 py-3 text-left font-semibold text-gray-600">Due month</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-600">Amount</th>
+                                <th className="px-4 py-3 text-left font-semibold text-gray-600">Total</th>
+                                <th className="px-4 py-3 text-left font-semibold text-gray-600">Paid</th>
+                                <th className="px-4 py-3 text-left font-semibold text-gray-600">Due</th>
                                 <th className="px-4 py-3 text-left font-semibold text-gray-600">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((row) => (
-                                <tr key={`${row.dueNumber}-${row.dueMonth}`} className="border-t border-gray-100">
+                                <tr key={`${row.dueNumber}-${row.auctiondate}`} className="border-t border-gray-100">
                                     <td className="px-4 py-3 font-semibold">{row.dueNumber || '—'}</td>
                                     <td className="px-4 py-3">
-                                        {row.dueMonth ? new Date(row.dueMonth).toLocaleDateString() : '—'}
+                                        {row.auctiondate ? new Date(row.auctiondate).toLocaleDateString() : '—'}
                                     </td>
-                                    <td className="px-4 py-3 font-bold text-red-600">₹{Number(row.amount || 0).toLocaleString()}</td>
+                                    <td className="px-4 py-3 font-bold text-blue-700">{formatMoney(row.total)}</td>
+                                    <td className="px-4 py-3 font-bold text-green-700">{formatMoney(row.paid)}</td>
+                                    <td className="px-4 py-3 font-bold text-red-700">{formatMoney(row.due)}</td>
                                     <td className="px-4 py-3">
                                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                                            row.status === 'Paid' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                                            isDuePaid(row) ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
                                         }`}>
-                                            {row.status}
+                                            {isDuePaid(row) ? 'Paid' : 'Due'}
                                         </span>
                                     </td>
                                 </tr>
@@ -389,35 +401,70 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
         );
     };
 
+    const formatDueDate = (value) => {
+        if (!value) return 'N/A';
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? 'N/A' : parsed.toLocaleDateString();
+    };
+
+    const formatMoney = (value) =>
+        `₹${Number(value || 0).toLocaleString('en-IN')}`;
+
+    const getDueBreakdowns = (dueData = []) => {
+        const byKey = {};
+        dueData.forEach((row, index) => {
+            const key = String(row.dueNumber ?? row.auctiondate ?? index);
+            if (!byKey[key]) {
+                byKey[key] = {
+                    dueNumber: row.dueNumber || index + 1,
+                    auctiondate: row.auctiondate,
+                    transacted_date: row.transacted_date || row.transactedDate,
+                    date: row.date || row.createdAt,
+                    total: 0,
+                    paid: 0,
+                    due: 0,
+                };
+            }
+            const amount = Number(
+                row.amount || row.receivableAmount || row.payment_amount || row.customerDue || 0
+            );
+            const status = String(row.status || '');
+            if (status === 'Success' || status === 'Paid') {
+                byKey[key].paid += amount;
+                if (row.transacted_date || row.transactedDate) {
+                    byKey[key].transacted_date = row.transacted_date || row.transactedDate;
+                }
+                if (row.date || row.createdAt) {
+                    byKey[key].date = row.date || row.createdAt;
+                }
+            } else {
+                byKey[key].due += amount;
+            }
+            byKey[key].total = byKey[key].paid + byKey[key].due;
+        });
+        return Object.values(byKey).sort(
+            (a, b) => Number(a.dueNumber || 0) - Number(b.dueNumber || 0)
+        );
+    };
+
+    const isDuePaid = (row) => Number(row.due || 0) <= 0;
+
+    const PayDueButton = ({ className = '', amount = 0, note = '' }) => (
+        <button
+            type="button"
+            onClick={() => openPaySheet(amount, note)}
+            className={`inline-flex items-center justify-center rounded-md bg-red-600 text-white text-sm font-bold px-4 py-2 shadow ${className}`}
+        >
+            Pay
+        </button>
+    );
+
     const renderDueDetails = () => {
-        // Check multiple possible data sources for due information
         const dueData = transactionInfo || groupDetails?.transactionInfo || groupDetails?.dueInfo || groupDetails?.receivableInfo || [];
 
-        // COMPREHENSIVE DEBUG LOGGING FOR DUE DATA
-        console.log('🔍 ===== COMPREHENSIVE DUE DETAILS DEBUGGING =====');
-        console.log('🔍 FULL groupDetails object:', JSON.stringify(groupDetails, null, 2));
-        console.log('🔍 transactionInfo:', JSON.stringify(transactionInfo, null, 2));
-        console.log('🔍 groupDetails?.transactionInfo:', JSON.stringify(groupDetails?.transactionInfo, null, 2));
-        console.log('🔍 groupDetails?.dueInfo:', JSON.stringify(groupDetails?.dueInfo, null, 2));
-        console.log('🔍 groupDetails?.receivableInfo:', JSON.stringify(groupDetails?.receivableInfo, null, 2));
-        console.log('🔍 Final dueData:', JSON.stringify(dueData, null, 2));
-        console.log('🔍 dueData length:', dueData?.length);
-        console.log('🔍 dueData type:', typeof dueData);
-        console.log('🔍 dueData isArray:', Array.isArray(dueData));
+        const dueRows = getDueBreakdowns(dueData);
 
-        if (dueData && dueData.length > 0) {
-            console.log('🔍 First due transaction sample (FULL):', JSON.stringify(dueData[0], null, 2));
-            console.log('🔍 All due transactions:', JSON.stringify(dueData, null, 2));
-
-            // Log each field individually
-            const firstTransaction = dueData[0];
-            console.log('🔍 First transaction fields:');
-            Object.keys(firstTransaction).forEach(key => {
-                console.log(`🔍   ${key}:`, firstTransaction[key], `(type: ${typeof firstTransaction[key]})`);
-            });
-        }
-
-        if (!dueData || dueData.length === 0) {
+        if (!dueRows.length) {
             return (
                 <div className="bg-white rounded-lg shadow-md p-6">
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">Due Details</h3>
@@ -430,53 +477,126 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
         }
 
         return (
-            <div className="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-100">
-                <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white p-4 sm:p-6">
-                    <h3 className="text-xl sm:text-2xl font-bold text-center">Due Details</h3>
+            <div className="bg-white rounded-lg shadow-md overflow-hidden">
+                <div className="bg-gradient-to-r from-red-600 to-red-700 text-white p-3 sm:p-4">
+                    <h3 className="text-base sm:text-lg font-semibold">Due Details</h3>
                 </div>
-                <div className="p-4 sm:p-6 space-y-4">
-                    {dueData.map((transaction, index) => (
-                        <div key={index} className="bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg p-4 sm:p-6 border-l-4 border-orange-500 shadow-md">
-                            <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 sm:gap-6">
-                                <div className="text-center sm:text-left">
-                                    <div className="text-xs sm:text-sm text-gray-600 mb-1 font-semibold">Auction Date</div>
-                                    <div className="text-sm sm:text-base font-bold text-gray-900">
-                                        {transaction.auctiondate ? new Date(transaction.auctiondate).toLocaleDateString() : 'N/A'}
-                                    </div>
-                                </div>
-                                <div className="text-center sm:text-left">
-                                    <div className="text-xs sm:text-sm text-gray-600 mb-1 font-semibold">Transacted Date</div>
-                                    <div className="text-sm sm:text-base font-bold text-gray-900">
-                                        {transaction.transacted_date 
-                                            ? new Date(transaction.transacted_date).toLocaleDateString() 
-                                            : (transaction.transactedDate 
-                                                ? new Date(transaction.transactedDate).toLocaleDateString() 
-                                                : 'N/A')}
-                                    </div>
-                                </div>
-                                <div className="text-center sm:text-left">
-                                    <div className="text-xs sm:text-sm text-gray-600 mb-1 font-semibold">Created At</div>
-                                    <div className="text-sm sm:text-base font-bold text-gray-900">
-                                        {transaction.date || transaction.createdAt 
-                                            ? new Date(transaction.date || transaction.createdAt).toLocaleDateString() 
-                                            : 'N/A'}
-                                    </div>
-                                </div>
-                                <div className="text-center sm:text-left">
-                                    <div className="text-xs sm:text-sm text-gray-600 mb-1 font-semibold">Amount</div>
-                                    <div className="text-base sm:text-lg font-extrabold text-red-600">
-                                        ₹{(transaction.amount || transaction.receivableAmount || transaction.payment_amount || transaction.customerDue || 0).toLocaleString()}
-                                    </div>
-                                </div>
-                                <div className="text-center sm:text-left">
-                                    <div className="text-xs sm:text-sm text-gray-600 mb-1 font-semibold">Status</div>
-                                    <div className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${transaction.status === 'Success'
-                                        ? 'bg-green-100 text-green-800'
-                                        : 'bg-red-100 text-red-800'
+
+                <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full">
+                        <thead className="bg-gray-50">
+                            <tr>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Auction Date</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transacted Date</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created At</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pay</th>
+                            </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                            {dueRows.map((row) => (
+                                <tr key={row.dueNumber} className="hover:bg-gray-50">
+                                    <td className="px-4 py-3 whitespace-nowrap">
+                                        <span className="bg-red-600 text-white px-2 py-1 rounded-full text-xs font-semibold">
+                                            #{row.dueNumber}
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                        {formatDueDate(row.auctiondate)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                        {formatDueDate(row.transacted_date)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                        {formatDueDate(row.date)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-blue-700">
+                                        {formatMoney(row.total)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-green-700">
+                                        {formatMoney(row.paid)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-red-700">
+                                        {formatMoney(row.due)}
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap">
+                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                                            isDuePaid(row) ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
                                         }`}>
-                                        {transaction.status === 'Success' ? '✅ Success' : '⚠️ Due'}
+                                            {isDuePaid(row) ? '✅ Paid' : '⏳ Due'}
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap">
+                                        {!isDuePaid(row) ? (
+                                            <PayDueButton
+                                                amount={row.due}
+                                                note={`Due #${row.dueNumber}`}
+                                            />
+                                        ) : (
+                                            <span className="text-xs text-gray-400">—</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div className="md:hidden p-3 space-y-3">
+                    {dueRows.map((row) => (
+                        <div key={row.dueNumber} className="bg-white rounded-lg p-3 border border-gray-200 shadow-md">
+                            <div className="flex justify-between items-center mb-4">
+                                <span className="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                                    #{row.dueNumber}
+                                </span>
+                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                                    isDuePaid(row) ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                                }`}>
+                                    {isDuePaid(row) ? '✅ Paid' : '⏳ Due'}
+                                </span>
+                            </div>
+                            <div className="space-y-3">
+                                <div className="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span className="text-sm text-gray-600 font-medium">Auction Date:</span>
+                                    <span className="text-sm font-bold text-gray-900">{formatDueDate(row.auctiondate)}</span>
+                                </div>
+                                <div className="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span className="text-sm text-gray-600 font-medium">Transacted Date:</span>
+                                    <span className="text-sm font-bold text-gray-900">
+                                        {formatDueDate(row.transacted_date)}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span className="text-sm text-gray-600 font-medium">Created At:</span>
+                                    <span className="text-sm font-bold text-gray-900">
+                                        {formatDueDate(row.date)}
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2">
+                                    <div className="text-center p-2 bg-blue-50 rounded-lg">
+                                        <p className="text-[10px] text-blue-600 font-medium uppercase">Total</p>
+                                        <p className="text-sm font-bold text-blue-700">{formatMoney(row.total)}</p>
+                                    </div>
+                                    <div className="text-center p-2 bg-green-50 rounded-lg">
+                                        <p className="text-[10px] text-green-600 font-medium uppercase">Paid</p>
+                                        <p className="text-sm font-bold text-green-700">{formatMoney(row.paid)}</p>
+                                    </div>
+                                    <div className="text-center p-2 bg-red-50 rounded-lg">
+                                        <p className="text-[10px] text-red-600 font-medium uppercase">Due</p>
+                                        <p className="text-sm font-bold text-red-700">{formatMoney(row.due)}</p>
                                     </div>
                                 </div>
+                                {!isDuePaid(row) ? (
+                                    <PayDueButton
+                                        className="w-full mt-1"
+                                        amount={row.due}
+                                        note={`Due #${row.dueNumber}`}
+                                    />
+                                ) : null}
                             </div>
                         </div>
                     ))}
@@ -686,6 +806,88 @@ const CircleContentDisplay = ({ selectedCircle, groupDetails, auctionStatus, gro
     return (
         <div className="mt-6">
             {renderContent()}
+            {paySheet && ReactDOM.createPortal(
+                <div
+                    className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
+                    style={{ zIndex: 2147483646 }}
+                    onPointerUp={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        closePaySheet();
+                    }}
+                    role="presentation"
+                >
+                    <div
+                        className="w-full max-w-md bg-white rounded-2xl shadow-xl p-5 max-h-[90vh] overflow-y-auto"
+                        onPointerUp={(event) => event.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="pay-sheet-title"
+                    >
+                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300 sm:hidden" />
+                        <h3 id="pay-sheet-title" className="text-lg font-bold text-gray-900 mb-1">Pay due</h3>
+                        {paySheet.note ? (
+                            <p className="text-sm text-gray-500 mb-4">{paySheet.note}</p>
+                        ) : (
+                            <p className="mb-4" />
+                        )}
+
+                        {paySheet.error ? (
+                            <p className="text-sm text-red-600 mb-4">{paySheet.error}</p>
+                        ) : (
+                            <>
+                                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 mb-4 space-y-2">
+                                    <div className="flex justify-between gap-3">
+                                        <span className="text-sm text-gray-600">Amount</span>
+                                        <span className="text-base font-extrabold text-red-600">
+                                            ₹{Number(paySheet.amount || 0).toLocaleString('en-IN')}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between gap-3">
+                                        <span className="text-sm text-gray-600">Pay to</span>
+                                        <span className="text-sm font-semibold text-gray-900 text-right">{paySheet.name}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center gap-3">
+                                        <span className="text-sm text-gray-600">UPI ID</span>
+                                        <span className="text-sm font-mono font-semibold text-gray-900">{paySheet.vpa}</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <a
+                                        href={paySheet.upiHref}
+                                        onClick={() => {
+                                            copyText(paySheet.vpa);
+                                        }}
+                                        className="inline-flex items-center justify-center rounded-md bg-red-600 text-white text-sm font-bold px-4 py-3"
+                                    >
+                                        Open PhonePe
+                                    </a>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            const ok = await copyText(paySheet.vpa);
+                                            setPayCopied(ok);
+                                        }}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-800 text-sm font-semibold px-4 py-3"
+                                    >
+                                        {payCopied ? 'UPI ID copied' : 'Copy UPI ID'}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={() => setPaySheet(null)}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            className="mt-3 w-full text-sm font-medium text-gray-500 py-2"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>,
+                document.body
+            )}
         </div>
     );
 };

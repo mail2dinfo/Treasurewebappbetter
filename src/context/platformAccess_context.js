@@ -24,6 +24,12 @@ import {
     HH_MANAGER_DEFAULT_FEATURES,
     hhPermissionGrantsFeature,
 } from '../utils/hhPermissionCatalog';
+import {
+    VP_MANAGER_DEFAULT_FEATURES,
+    VP_COLLECTOR_DEFAULT_FEATURES,
+    VP_ACCOUNTANT_DEFAULT_FEATURES,
+    vpPermissionGrantsFeature,
+} from '../utils/vpPermissionCatalog';
 import { useUserContext } from './user_context';
 
 const STORAGE_KEY = 'platform_active_context';
@@ -61,6 +67,22 @@ const getGrantedPermissions = (role) => {
 const roleHasPermissionMatrix = (role) => (
     Array.isArray(role?.permissionDetails) && role.permissionDetails.length > 0
 );
+
+export const staffHasAppRole = (platform, appCode, roleCode) => {
+    const code = String(appCode || '').toUpperCase();
+    const wantedRole = String(roleCode || '').toUpperCase();
+    const orgs = platform?.organizations || platform?.session?.organizations || [];
+    return orgs.some((org) => (
+        (org.apps || []).some((app) => (
+            String(app.appCode || app.app_code || '').toUpperCase() === code
+            && (app.roles || []).some((role) => (
+                String(role.roleCode || role.role_code || '').toUpperCase() === wantedRole
+            ))
+        ))
+    ));
+};
+
+const DP_COLLECTOR_DEFAULT_FEATURES = ['dp_dashboard', 'dp_subscribers', 'dp_collections'];
 
 const normalizeSession = (data) => {
     if (Array.isArray(data.organizations)) {
@@ -211,6 +233,15 @@ export const PlatformAccessProvider = ({ children }) => {
                 localStorage.setItem('vf_collector_user', JSON.stringify(sharedUser));
                 localStorage.setItem('vf_collector_membership_id', String(parentMembershipId || ''));
             }
+            if (nextContext.appCode === 'DEEPAVALI_CHITS') {
+                localStorage.setItem('dp_parent_membership_id', String(parentMembershipId || ''));
+            }
+        }
+        if (nextContext.appCode === 'VEHICLE_PARKING' && parentMembershipId) {
+            localStorage.setItem('vp_parent_membership_id', String(parentMembershipId));
+        }
+        if (nextContext.appCode === 'DEEPAVALI_CHITS' && parentMembershipId) {
+            localStorage.setItem('dp_parent_membership_id', String(parentMembershipId));
         }
         return nextContext;
     }, [user]);
@@ -226,8 +257,9 @@ export const PlatformAccessProvider = ({ children }) => {
         // Fail closed for VF/HM/HH staff until session/context is known.
         const isHmFeature = key.startsWith('hm_') || key === 'people_access_manage';
         const isHhFeature = key.startsWith('hh_');
+        const isVpFeature = key.startsWith('vp_');
         if (!isAvailable || !hasLoaded) {
-            return (isVfFeature || ((isHmFeature || isHhFeature) && staffRoleActive)) ? false : true;
+            return (isVfFeature || ((isHmFeature || isHhFeature || isVpFeature) && staffRoleActive)) ? false : true;
         }
         if (!activeContext) {
             return isVfFeature ? false : true;
@@ -313,7 +345,28 @@ export const PlatformAccessProvider = ({ children }) => {
                 effectivePermissions = MS_MANAGER_DEFAULT_FEATURES;
             } else if (activeContext.appCode === 'HOSPITAL_MANAGEMENT') {
                 effectivePermissions = HH_MANAGER_DEFAULT_FEATURES;
+            } else if (activeContext.appCode === 'VEHICLE_PARKING') {
+                effectivePermissions = VP_MANAGER_DEFAULT_FEATURES;
             }
+        }
+        if (
+            !assignedPermissions.length
+            && !matrixConfigured
+            && activeContext.appCode === 'VEHICLE_PARKING'
+        ) {
+            if (activeContext.roleCode === 'COLLECTOR') {
+                effectivePermissions = VP_COLLECTOR_DEFAULT_FEATURES;
+            } else if (activeContext.roleCode === 'ACCOUNTANT') {
+                effectivePermissions = VP_ACCOUNTANT_DEFAULT_FEATURES;
+            }
+        }
+        if (
+            !assignedPermissions.length
+            && !matrixConfigured
+            && activeContext.appCode === 'DEEPAVALI_CHITS'
+            && activeContext.roleCode === 'COLLECTOR'
+        ) {
+            effectivePermissions = DP_COLLECTOR_DEFAULT_FEATURES;
         }
 
         return effectivePermissions.some((permission) => (
@@ -323,6 +376,7 @@ export const PlatformAccessProvider = ({ children }) => {
                 || hmPermissionGrantsFeature(permission, requested)
                 || msPermissionGrantsFeature(permission, requested)
                 || hhPermissionGrantsFeature(permission, requested)
+                || vpPermissionGrantsFeature(permission, requested)
             ))
         ));
     }, [activeContext, hasLoaded, isAvailable, session]);

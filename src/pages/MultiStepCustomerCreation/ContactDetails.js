@@ -1,18 +1,47 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import Select from 'react-select';
 import AppContext from './Context';
+import { useUserContext } from '../../context/user_context';
+import { API_BASE_URL } from '../../utils/apiConfig';
 
 const ContactDetails = () => {
+    const { user } = useUserContext();
     const { contactDetails, stepDetails } = useContext(AppContext);
     const {
         phone,
         setPhone,
+        aobId,
+        setAobId,
+        setRegionName,
     } = contactDetails;
+    const [areas, setAreas] = useState([]);
 
     const { setStep, focusTrigger } = stepDetails;
     const firstInputRef = useRef(null);
 
     const handleNext = () => setStep((prevStep) => prevStep + 1);
     const handlePrevious = () => setStep((prevStep) => prevStep - 1);
+    const regionOptions = areas.map((area) => ({ label: area.aob, value: area.id }));
+
+    useEffect(() => {
+        const loadAreas = async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/aob/all`, {
+                    method: 'GET',
+                    headers: {
+                        Authorization: `Bearer ${user?.results?.token}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                setAreas(Array.isArray(data?.results) ? data.results : []);
+            } catch (error) {
+                console.error(error);
+            }
+        };
+        if (user?.results?.token) loadAreas();
+    }, [user?.results?.token]);
 
     // Auto-focus first input when component mounts
     useEffect(() => {
@@ -60,6 +89,27 @@ const ContactDetails = () => {
                         <p className="text-xs text-gray-500 mt-1">
                             Include country code if international (e.g., +1 234 567 8900)
                         </p>
+                    </div>
+
+                    <div className="space-y-2">
+                        <label className="block text-sm font-semibold text-gray-700 font-['Poppins']">
+                            Region
+                        </label>
+                        <Select
+                            value={regionOptions.find((option) => option.value === aobId) || null}
+                            onChange={(selected) => {
+                                setAobId(selected ? selected.value : '');
+                                setRegionName(selected ? selected.label : '');
+                            }}
+                            options={regionOptions}
+                            placeholder="Select Region"
+                            isClearable
+                        />
+                        {!regionOptions.length && (
+                            <p className="text-xs text-gray-500">
+                                No regions yet. Add them in Admin Settings, then choose one here.
+                            </p>
+                        )}
                     </div>
 
                     {/* Additional Contact Info Placeholder */}

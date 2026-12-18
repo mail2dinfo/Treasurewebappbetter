@@ -15,15 +15,15 @@ import {
 } from "react-icons/fi";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { getRosterFill } from "../utils/groupTicketCapacity";
+import { getRosterFill, sortByTicketId } from "../utils/groupTicketCapacity";
+import Loading from "../components/Loading";
+import { getChitBasePath } from "../utils/chitBasePath";
 
 const AddSub = () => {
   const history = useHistory();
   const location = useLocation();
   const { groupId } = useParams();
-  const basePath = location.pathname.startsWith("/chit-fund/manager")
-    ? "/chit-fund/manager"
-    : "/chit-fund/user";
+  const basePath = getChitBasePath(location.pathname);
   const { data, isLoading, fetchGroups, deleteGroupSubscriber } =
     useGroupDetailsContext();
   const { companySubscribers } = useCompanySubscriberContext();
@@ -52,7 +52,10 @@ const AddSub = () => {
   }, [groupId]);
 
   const group = data?.results || {};
-  const subscribers = group.groupSubcriberResult || [];
+  const subscribers = useMemo(
+    () => sortByTicketId(group.groupSubcriberResult || []),
+    [group.groupSubcriberResult]
+  );
   const groupName = group.groupName || "Group";
   const groupType = String(group.type || "").toUpperCase();
   const groupAmount = Number(group.amount || 0);
@@ -120,10 +123,7 @@ const AddSub = () => {
   if (isLoading && !data) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-10 w-10 rounded-full border-2 border-red-200 border-t-red-600 animate-spin" />
-          <p className="text-sm text-gray-500">Loading group subscribers…</p>
-        </div>
+        <Loading label="Loading group subscribers…" />
       </div>
     );
   }

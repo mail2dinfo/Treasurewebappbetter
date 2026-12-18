@@ -6,9 +6,11 @@ import { FiBookmark, FiLogOut, FiShield, FiUsers, FiX, FiGrid, FiPlusCircle, FiM
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import MyTreasureBrand from '../components/MyTreasureBrand';
+import AndroidAppNavButton from '../components/AndroidAppNavButton';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { BILLING_APP_CODES, getBillingPathForApp } from '../utils/billingAppCodes';
 import { BILLING_PLANS, mergePlansWithCatalog } from '../utils/billingPlans';
+import Loading from '../components/Loading';
 
 /** Distinct look per product so cards are easy to tell apart at a glance. */
 const APP_THEMES = {
@@ -92,6 +94,33 @@ const APP_THEMES = {
         border: 'border-cyan-200 hover:border-cyan-500',
         bar: 'bg-cyan-700',
         ring: 'ring-cyan-100',
+    },
+    DOCUMENTS: {
+        shortName: 'Documents Box',
+        accent: '#7C3AED',
+        iconBg: 'bg-violet-600',
+        softBg: 'bg-violet-50',
+        border: 'border-violet-200 hover:border-violet-500',
+        bar: 'bg-violet-600',
+        ring: 'ring-violet-100',
+    },
+    VEHICLE_PARKING: {
+        shortName: 'Vehicle Parking',
+        accent: '#334155',
+        iconBg: 'bg-slate-700',
+        softBg: 'bg-slate-50',
+        border: 'border-slate-200 hover:border-slate-500',
+        bar: 'bg-slate-700',
+        ring: 'ring-slate-100',
+    },
+    DEEPAVALI_CHITS: {
+        shortName: 'Deepavali Chits',
+        accent: '#C2410C',
+        iconBg: 'bg-orange-700',
+        softBg: 'bg-orange-50',
+        border: 'border-orange-200 hover:border-orange-500',
+        bar: 'bg-orange-700',
+        ring: 'ring-orange-100',
     },
     PEOPLE_ACCESS: {
         shortName: 'Employee & Access',
@@ -209,6 +238,24 @@ const APP_ROUTES = {
         ACCOUNTANT: '/hospital-management/user/dashboard',
         COLLECTOR: '/hospital-management/user/dashboard',
     },
+    DOCUMENTS: {
+        USER: '/documents-box/user/box',
+        MANAGER: '/documents-box/user/box',
+        COLLECTOR: '/documents-box/user/box',
+        ACCOUNTANT: '/documents-box/user/box',
+    },
+    VEHICLE_PARKING: {
+        USER: '/vehicle-parking/user/dashboard',
+        MANAGER: '/vehicle-parking/user/dashboard',
+        COLLECTOR: '/vehicle-parking/user/check-in',
+        ACCOUNTANT: '/vehicle-parking/user/accounts',
+    },
+    DEEPAVALI_CHITS: {
+        USER: '/deepavali-chits/user/dashboard',
+        MANAGER: '/deepavali-chits/user/dashboard',
+        COLLECTOR: '/deepavali-chits/collector/receivables',
+        ACCOUNTANT: '/deepavali-chits/user/ledger',
+    },
 };
 
 const CUSTOMER_APP_PATHS = {
@@ -219,6 +266,7 @@ const CUSTOMER_APP_PATHS = {
     RENTAL_MANAGEMENT: '/rental-management/customer/dashboard',
     HOSTEL_MANAGEMENT: '/hostel-management/resident/dashboard',
     MUTTON_STALL: '/mutton-stall/customer/dashboard',
+    VEHICLE_PARKING: '/vehicle-parking/customer/dashboard',
 };
 
 const PLATFORM_ACCOUNT_ROLE = {
@@ -584,6 +632,47 @@ const AppSelectionPage = () => {
             ),
             path: '/hospital-management/user/dashboard',
             isActive: true
+        },
+        {
+            id: 10,
+            appCode: 'DOCUMENTS',
+            name: 'Documents Box',
+            description: 'Store, preview, and download PDF and image documents',
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <path fillRule="evenodd" d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0016.5 9h-1.875a1.875 1.875 0 01-1.875-1.875V5.25A3.75 3.75 0 009 1.5H5.625zM12.75 12a.75.75 0 00-.75.75v2.25H9.75a.75.75 0 000 1.5h2.25v2.25a.75.75 0 001.5 0v-2.25h2.25a.75.75 0 000-1.5H13.5V12.75a.75.75 0 00-.75-.75z" clipRule="evenodd" />
+                    <path d="M12.971 1.816A5.23 5.23 0 0114.25 5.25v1.875c0 .193.158.375.375.375H16.5a5.23 5.23 0 013.434 1.279 9.768 9.768 0 00-6.963-6.963z" />
+                </svg>
+            ),
+            path: '/documents-box/user/box',
+            isActive: true
+        },
+        {
+            id: 11,
+            appCode: 'VEHICLE_PARKING',
+            name: 'Vehicle Parking',
+            description: 'Locations, slots, check-in/out, payments, ledger & reports',
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3.375 4.5C2.339 4.5 1.5 5.34 1.5 6.375V13.5h6V7.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V13.5h6V6.375c0-1.036-.84-1.875-1.875-1.875h-12.75zM12.75 12.75V6.375h-2.25v6.375h2.25z" />
+                    <path d="M1.5 15h21v1.125c0 1.036-.84 1.875-1.875 1.875H3.375A1.875 1.875 0 011.5 16.125V15z" />
+                </svg>
+            ),
+            path: '/vehicle-parking/user/dashboard',
+            isActive: true
+        },
+        {
+            id: 12,
+            appCode: 'DEEPAVALI_CHITS',
+            name: 'Deepavali Chits',
+            description: 'Deepavali chit groups, collections, prize payables and ledger',
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zM8.547 14.28a.75.75 0 00-1.06 1.06l2.47 2.47a.75.75 0 001.06 0l4.97-4.97a.75.75 0 10-1.06-1.06L10.5 16.19l-1.953-1.91z" />
+                </svg>
+            ),
+            path: '/deepavali-chits/user/dashboard',
+            isActive: true
         }
     ], []);
 
@@ -906,7 +995,7 @@ const AppSelectionPage = () => {
 
         try {
             const res = await fetch(
-                `${API_BASE_URL}/billing-subscription/plans/available?app_code=${encodeURIComponent(appCode)}`,
+                `${API_BASE_URL}/billing-subscription/plans/available?app_code=${encodeURIComponent(appCode)}&parent_membership_id=${encodeURIComponent(billingMembershipId)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const data = await res.json().catch(() => ({}));
@@ -967,6 +1056,24 @@ const AppSelectionPage = () => {
             );
             setPlanPicker(null);
             await loadBillingAppsSummary();
+
+            const billingPath = getBillingPathForApp(appCode);
+            const userChoice = {
+                roleCode: 'USER',
+                accountName: roleCodeToAccountName('USER', membershipAccounts),
+                membershipId: billingMembershipId,
+                parentMembershipId: billingMembershipId,
+                enrollmentId: null,
+                permissions: ['*'],
+                permissionDetails: [],
+            };
+            platform.selectAppRole(
+                billingMembershipId,
+                { ...app, path: billingPath, isUnused: false, isActive: true },
+                userChoice
+            );
+            updateUserRole(formatAccountLabel(userChoice.accountName));
+            history.push(`${billingPath}?tab=plans`);
         } catch (err) {
             toast.error(err.message || 'Failed to enable app');
         } finally {
@@ -1041,7 +1148,8 @@ const AppSelectionPage = () => {
             ?? choice.parentMembershipId
             ?? platform.organizations?.[0]?.parentMembershipId
             ?? platform.organizations?.[0]?.parent_membership_id
-            ?? membershipAccounts[0]?.parent_membership_id;
+            ?? membershipAccounts[0]?.parent_membership_id
+            ?? membershipAccounts[0]?.membershipId;
 
         platform.selectAppRole(parentMembershipId, app, choice);
         updateUserRole(formatAccountLabel(choice.accountName || choice.roleCode));
@@ -1061,6 +1169,9 @@ const AppSelectionPage = () => {
             if (app.appCode === 'CHIT_FUND' && user?.results?.token) {
                 localStorage.setItem('subscriber_token', user.results.token);
                 localStorage.setItem('subscriber_user', JSON.stringify(user.results));
+            }
+            if (app.appCode === 'VEHICLE_PARKING' && app.parentMembershipId) {
+                localStorage.setItem('vp_customer_parent_id', String(app.parentMembershipId));
             }
             updateUserRole('Subscriber');
             history.push(app.path);
@@ -1250,10 +1361,7 @@ const AppSelectionPage = () => {
     if (!platform?.hasLoaded) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <div className="text-center">
-                    <div className="w-10 h-10 border-4 border-red-200 border-t-red-600 rounded-full animate-spin mx-auto" />
-                    <p className="mt-4 text-gray-600">Loading your applications…</p>
-                </div>
+                <Loading label="Loading your applications…" />
             </div>
         );
     }
@@ -1270,6 +1378,10 @@ const AppSelectionPage = () => {
                         <MyTreasureBrand subtitle="Select which app to open" inverse />
 
                         <div className="flex items-center space-x-4">
+                            <AndroidAppNavButton
+                                className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium text-white hover:bg-white/10"
+                                iconClassName="w-4 h-4"
+                            />
                             <div className="hidden sm:flex items-center space-x-3">
                                 <div className="relative">
                                     <img

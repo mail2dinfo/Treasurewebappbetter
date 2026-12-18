@@ -6,8 +6,9 @@ import { API_BASE_URL } from '../../utils/apiConfig';
 import { uploadImage } from '../../utils/uploadImage';
 import { FiX, FiUser, FiCalendar, FiDollarSign, FiCheckCircle, FiAlertCircle, FiTrash2, FiUpload, FiFile, FiCheck, FiDownload } from 'react-icons/fi';
 import LoanAgreementPDF from './PDF/LoanAgreementPDF';
+import Loading from '../Loading';
 
-const LoanDetails = ({ loan, onClose }) => {
+const LoanDetails = ({ loan, onClose, onForeclosed }) => {
     const { getLoanDetails, deleteLoan } = useDailyCollectionContext();
     const { user } = useUserContext();
     const [loanData, setLoanData] = useState(null);
@@ -23,6 +24,16 @@ const LoanDetails = ({ loan, onClose }) => {
     const [uploadError, setUploadError] = useState(null);
     const [showUploadDialog, setShowUploadDialog] = useState(false);
     const [companies, setCompanies] = useState([]);
+    const [showForeclose, setShowForeclose] = useState(false);
+    const [ledgerAccounts, setLedgerAccounts] = useState([]);
+    const [isForeclosing, setIsForeclosing] = useState(false);
+    const [forecloseError, setForecloseError] = useState('');
+    const [forecloseForm, setForecloseForm] = useState({
+        amount: '',
+        paymentMethod: '',
+        paymentDate: new Date().toISOString().split('T')[0],
+        notes: '',
+    });
 
     // Fetch companies for PDF generation
     const fetchCompanies = useCallback(async () => {
@@ -176,7 +187,7 @@ const LoanDetails = ({ loan, onClose }) => {
         return (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                 <div className="bg-white rounded-xl p-8">
-                    <div className="w-16 h-16 border-4 border-red-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <Loading />
                     <p className="text-gray-600 mt-4 text-center">Loading loan details...</p>
                 </div>
             </div>
@@ -195,6 +206,80 @@ const LoanDetails = ({ loan, onClose }) => {
 
     const paidReceivables = receivables.filter(r => r.is_paid).length;
     const pendingReceivables = receivables.filter(r => !r.is_paid).length;
+    const unpaidDueTotal = receivables
+        .filter((row) => !row.is_paid)
+        .reduce((sum, row) => sum + parseFloat(row.due_amount || row.amount || 0), 0);
+    const closingBalance = parseFloat(loanInfo?.closing_balance || 0);
+    const outstandingBalance = closingBalance > 0 ? closingBalance : unpaidDueTotal;
+    const canForeclose = loanInfo?.status !== 'CLOSED' && (outstandingBalance > 0 || pendingReceivables > 0);
+
+    const openForeclose = async () => {
+        setForecloseError('');
+        setForecloseForm({
+            amount: outstandingBalance > 0 ? outstandingBalance.toFixed(2) : '',
+            paymentMethod: '',
+            paymentDate: new Date().toISOString().split('T')[0],
+            notes: '',
+        });
+        setShowForeclose(true);
+        const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
+        if (!membershipId || !user?.results?.token) return;
+        try {
+            const res = await fetch(`${API_BASE_URL}/dc/ledger/accounts?parent_membership_id=${membershipId}`, {
+                headers: { Authorization: `Bearer ${user.results.token}` },
+            });
+            const data = await res.json();
+            setLedgerAccounts(Array.isArray(data.results) ? data.results : []);
+        } catch (error) {
+            console.error('Error loading ledger accounts:', error);
+        }
+    };
+
+    const handleForeclose = async () => {
+        const amount = parseFloat(forecloseForm.amount);
+        if (!forecloseForm.paymentDate) {
+            setForecloseError('Payment date is required');
+            return;
+        }
+        if (!Number.isFinite(amount) || amount < 0) {
+            setForecloseError('Enter the outstanding amount');
+            return;
+        }
+        if (amount > 0 && !forecloseForm.paymentMethod) {
+            setForecloseError('Payment method is required');
+            return;
+        }
+        const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
+        setIsForeclosing(true);
+        setForecloseError('');
+        try {
+            const response = await fetch(`${API_BASE_URL}/dc/loans/${loan.id}/foreclose`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${user?.results?.token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    membershipId,
+                    amount,
+                    paymentMethod: forecloseForm.paymentMethod,
+                    paymentDate: forecloseForm.paymentDate,
+                    notes: forecloseForm.notes,
+                }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success === false) {
+                throw new Error(data.message || 'Failed to foreclose loan');
+            }
+            setShowForeclose(false);
+            if (onForeclosed) onForeclosed();
+            else onClose();
+        } catch (error) {
+            setForecloseError(error.message || 'Failed to foreclose loan');
+        } finally {
+            setIsForeclosing(false);
+        }
+    };
     const totalPaid = receivables.reduce((sum, r) => {
         const paidAmount = r.receipts?.reduce((s, receipt) => s + parseFloat(receipt.paid_amount || 0), 0) || 0;
         return sum + paidAmount;
@@ -292,6 +377,16 @@ const LoanDetails = ({ loan, onClose }) => {
                             <FiUpload className="w-4 h-4" />
                             Upload Agreement
                         </button>
+                        {canForeclose && (
+                            <button
+                                type="button"
+                                onClick={openForeclose}
+                                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors flex items-center gap-2"
+                            >
+                                <FiDollarSign className="w-4 h-4" />
+                                Foreclose
+                            </button>
+                        )}
                         <button
                             onClick={() => setShowDeleteConfirm(true)}
                             className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors flex items-center gap-2"
@@ -716,6 +811,96 @@ const LoanDetails = ({ loan, onClose }) => {
                                         )}
                                     </button>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {showForeclose && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[110] p-4">
+                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+                            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800">Foreclose loan</h3>
+                                    <p className="text-sm text-gray-600">
+                                        Outstanding balance ₹{outstandingBalance.toFixed(2)}. This payment is posted to the ledger and the loan moves to Closed.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => !isForeclosing && setShowForeclose(false)}
+                                    className="p-2 hover:bg-gray-100 rounded-lg"
+                                >
+                                    <FiX className="w-5 h-5 text-gray-500" />
+                                </button>
+                            </div>
+                            <div className="px-6 py-4 space-y-4">
+                                {forecloseError && (
+                                    <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{forecloseError}</p>
+                                )}
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Amount</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        value={forecloseForm.amount}
+                                        onChange={(e) => setForecloseForm((prev) => ({ ...prev, amount: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Payment Method</label>
+                                    <select
+                                        value={forecloseForm.paymentMethod}
+                                        onChange={(e) => setForecloseForm((prev) => ({ ...prev, paymentMethod: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                                    >
+                                        <option value="">Select Payment Method</option>
+                                        {ledgerAccounts.map((account) => (
+                                            <option key={account.id} value={account.account_name}>
+                                                {account.account_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Payment Date</label>
+                                    <input
+                                        type="date"
+                                        value={forecloseForm.paymentDate}
+                                        onChange={(e) => setForecloseForm((prev) => ({ ...prev, paymentDate: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                                    <textarea
+                                        rows="3"
+                                        value={forecloseForm.notes}
+                                        onChange={(e) => setForecloseForm((prev) => ({ ...prev, notes: e.target.value }))}
+                                        placeholder="Optional notes"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex gap-3 px-6 py-4 border-t border-gray-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowForeclose(false)}
+                                    disabled={isForeclosing}
+                                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleForeclose}
+                                    disabled={isForeclosing}
+                                    className="flex-1 px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 disabled:opacity-60"
+                                >
+                                    {isForeclosing ? 'Foreclosing…' : 'Foreclose'}
+                                </button>
                             </div>
                         </div>
                     </div>

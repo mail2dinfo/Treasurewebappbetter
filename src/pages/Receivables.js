@@ -1,25 +1,30 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useReceivablesContext } from '../context/receivables_context';
-import loadingImage from '../images/preloader.gif';
-import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiCreditCard, FiGrid, FiList, FiRefreshCw, FiDownload } from 'react-icons/fi';
+import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiCreditCard, FiGrid, FiList, FiRefreshCw, FiDownload, FiChevronUp, FiChevronDown } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import ReceivablePayementModal from '../components/ReceivablePayementModal';
 import { useAobContext } from '../context/aob_context';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import { useUserContext } from '../context/user_context';
 import Mypdf from '../components/PDF/Mypdf';
+import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
+import Loading from '../components/Loading';
+import LoadingBar from '../components/LoadingBar';
 
-const PAGE_SIZE_OPTIONS = [10, 20, 50];
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 1000];
 
 const Receivable = () => {
   const platform = usePlatformAccess();
   const enforceReceivableAccess = platform?.isAvailable && !platform.isOwner;
   const canPayReceivable = !enforceReceivableAccess || platform.hasPermission('chit_receivables_pay');
-  const { fetchReceivables, receivables, isLoading } = useReceivablesContext();
+  const { fetchReceivables, receivables, isLoading, hasLoaded } = useReceivablesContext();
   const { user } = useUserContext();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedReceivable, setSelectedReceivable] = useState(null);
+  const [alertReceivable, setAlertReceivable] = useState(null);
+  const [alertPreview, setAlertPreview] = useState(null);
   const { aobs, fetchAobs } = useAobContext();
   const [viewMode, setViewMode] = useState('list');
   const [currentPage, setCurrentPage] = useState(1);
@@ -45,7 +50,11 @@ const Receivable = () => {
   // Filter states
   const [groupFilter, setGroupFilter] = useState("");
   const [subscriberFilter, setSubscriberFilter] = useState("");
+  const [auctionDateFilter, setAuctionDateFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState(""); // if you want to implement area filter too
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+  const [sortKey, setSortKey] = useState(null);
+  const [sortDir, setSortDir] = useState('asc');
 
 
   const formatCurrency = (amount) => {
@@ -60,6 +69,16 @@ const Receivable = () => {
       month: "short",
       year: "numeric",
     });
+  };
+
+  const toAuctionDateKey = (dateStr) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr).slice(0, 10);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   };
 
   const isValidUserImage = (url) => {
@@ -125,14 +144,76 @@ const Receivable = () => {
   //   );
   // });
 
-  const filteredReceivables = receivables.filter(({ group_name, name, area, aob }) => {
-    const groupMatch = !groupFilter || group_name.toLowerCase().includes(groupFilter.toLowerCase());
-    const subscriberMatch = !subscriberFilter || name.toLowerCase().includes(subscriberFilter.toLowerCase());
+  const groupOptions = useMemo(() => {
+    const map = new Map();
+    receivables.forEach((row) => {
+      const id = String(row.group_id || row.group_name || '').trim();
+      if (!id) return;
+      const name = row.group_name || 'Unnamed group';
+      if (!map.has(id)) map.set(id, { id, name, count: 0 });
+      map.get(id).count += 1;
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [receivables]);
+
+  const filteredReceivables = receivables.filter(({ group_name, group_id, name, area, aob, auct_date }) => {
+    const groupKey = String(group_id || group_name || '');
+    const groupChipMatch = !selectedGroupId || groupKey === selectedGroupId;
+    const groupSearchMatch = !groupFilter || (group_name || '').toLowerCase().includes(groupFilter.toLowerCase());
+    const subscriberMatch = !subscriberFilter || (name || '').toLowerCase().includes(subscriberFilter.toLowerCase());
+    const auctionDateMatch = !auctionDateFilter || toAuctionDateKey(auct_date) === auctionDateFilter;
     const areaValue = area || aob || '';
     const areaMatch = !areaFilter || areaValue.toLowerCase().includes(areaFilter.toLowerCase());
 
-    return groupMatch && subscriberMatch && areaMatch;
+    return groupChipMatch && groupSearchMatch && subscriberMatch && auctionDateMatch && areaMatch;
   });
+
+  const toggleSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'auct_date' ? 'desc' : 'asc');
+    }
+  };
+
+  const sortedReceivables = useMemo(() => {
+    if (!sortKey) return filteredReceivables;
+    const dir = sortDir === 'desc' ? -1 : 1;
+    return [...filteredReceivables].sort((a, b) => {
+      if (sortKey === 'auct_date') {
+        const aTime = new Date(a.auct_date || 0).getTime() || 0;
+        const bTime = new Date(b.auct_date || 0).getTime() || 0;
+        if (aTime === bTime) return 0;
+        return aTime > bTime ? dir : -dir;
+      }
+      const aDue = Number(a.due_number) || 0;
+      const bDue = Number(b.due_number) || 0;
+      if (aDue !== bDue) return aDue > bDue ? dir : -dir;
+      const aTotal = Number(a.due_total) || 0;
+      const bTotal = Number(b.due_total) || 0;
+      if (aTotal === bTotal) return 0;
+      return aTotal > bTotal ? dir : -dir;
+    });
+  }, [filteredReceivables, sortKey, sortDir]);
+
+  const renderSortHeader = (label, column) => {
+    const active = sortKey === column;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleSort(column)}
+        className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-red-100"
+        title={`Sort by ${label} ${active && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+      >
+        <span>{label}</span>
+        <span className="inline-flex flex-col leading-none -space-y-1" aria-hidden="true">
+          <FiChevronUp className={`w-3 h-3 ${active && sortDir === 'asc' ? 'text-white' : 'text-white/40'}`} />
+          <FiChevronDown className={`w-3 h-3 ${active && sortDir === 'desc' ? 'text-white' : 'text-white/40'}`} />
+        </span>
+      </button>
+    );
+  };
 
   const pdfHeaders = [
     { title: 'Subscriber', value: 'name' },
@@ -140,24 +221,26 @@ const Receivable = () => {
     { title: 'Group', value: 'group_name' },
     { title: 'Date', value: 'auct_date' },
     { title: 'Area', value: 'area' },
+    { title: 'Due no.', value: 'due_no' },
     { title: 'Total', value: 'total' },
     { title: 'Paid', value: 'paid' },
     { title: 'Due', value: 'due' },
   ];
 
   const pdfRows = useMemo(() => {
-    const rows = filteredReceivables.map((item) => ({
+    const rows = sortedReceivables.map((item) => ({
       name: item.name || '—',
       phone: item.phone || '—',
       group_name: item.group_name || '—',
       auct_date: formatDate(item.auct_date),
       area: item.area || item.aob || '—',
+      due_no: formatReceivableDueNo(item),
       total: Number(item.rbtotal || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }),
       paid: Number(item.rbpaid || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }),
       due: Number(item.rbdue || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }),
     }));
     if (rows.length) {
-      const totals = filteredReceivables.reduce(
+      const totals = sortedReceivables.reduce(
         (acc, item) => {
           acc.total += parseFloat(item.rbtotal || 0);
           acc.paid += parseFloat(item.rbpaid || 0);
@@ -172,22 +255,25 @@ const Receivable = () => {
         group_name: '',
         auct_date: '',
         area: `${rows.length} records`,
+        due_no: '',
         total: totals.total.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
         paid: totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
         due: totals.due.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
       });
     }
     return rows;
-  }, [filteredReceivables]);
+  }, [sortedReceivables]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [groupFilter, subscriberFilter, areaFilter, pageSize]);
+  }, [groupFilter, subscriberFilter, auctionDateFilter, areaFilter, selectedGroupId, pageSize, sortKey, sortDir]);
 
   const clearFilters = () => {
     setGroupFilter("");
     setSubscriberFilter("");
+    setAuctionDateFilter("");
     setAreaFilter("");
+    setSelectedGroupId("");
     setCurrentPage(1);
   };
 
@@ -196,6 +282,97 @@ const Receivable = () => {
     setSelectedReceivable(person);
     setModalOpen(true);
   };
+
+  const companyRecord = Array.isArray(user?.results?.userCompany)
+    ? user.results.userCompany[0]
+    : user?.results?.userCompany;
+  const companyName = companyRecord?.company_name || companyRecord?.name || 'MyTreasure';
+
+  const subscriberKey = (row) => String(row?.subscriber_id || row?.phone || row?.name || '').trim();
+
+  const duesForSubscriber = (person) => {
+    const key = subscriberKey(person);
+    return receivables.filter((row) => subscriberKey(row) === key);
+  };
+
+  const dueLineLabel = (row, rows) => {
+    const groupName = row.group_name || 'Group';
+    const repeated = rows.filter((item) => (item.group_name || 'Group') === groupName).length > 1;
+    return repeated ? `${groupName} (${formatDate(row.auct_date)})` : groupName;
+  };
+
+  const openWhatsAppAlert = (person, message) => {
+    const digits = String(person?.phone || '').replace(/\D/g, '');
+    if (digits.length < 10) {
+      window.alert('Subscriber phone number is missing.');
+      return;
+    }
+    const subscriberPhone = digits.length === 10 ? `91${digits}` : digits;
+    const url = `https://api.whatsapp.com/send?phone=${subscriberPhone}&text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setAlertReceivable(null);
+    setAlertPreview(null);
+  };
+
+  const moneyCell = (amount) => Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+  const buildDueTable = (rows) => {
+    const labels = rows.map((row) => dueLineLabel(row, rows));
+    const sum = (field) => rows.reduce((total, row) => total + parseFloat(row[field] || 0), 0);
+    const headers = ['Group', 'Auction date', 'Due no', 'Total', 'Paid', 'Balance'];
+    const body = rows.map((row, index) => ([
+      labels[index],
+      formatDate(row.auct_date),
+      formatReceivableDueNo(row),
+      moneyCell(row.rbtotal),
+      moneyCell(row.rbpaid),
+      moneyCell(row.rbdue),
+    ]));
+    if (rows.length > 1) {
+      body.push(['Total', '', '', moneyCell(sum('rbtotal')), moneyCell(sum('rbpaid')), moneyCell(sum('rbdue'))]);
+    }
+    const widths = headers.map((header, col) => Math.max(
+      header.length,
+      ...body.map((row) => String(row[col] ?? '').length)
+    ));
+    const line = (cells) => cells.map((cell, col) => {
+      const text = String(cell ?? '');
+      const gap = Math.max(widths[col] - text.length, 0);
+      const numeric = col >= 3;
+      return numeric ? `${' '.repeat(gap)}${text}` : `${text}${' '.repeat(gap)}`;
+    }).join('  ');
+    return [line(headers), ...body.map(line)].join('\n');
+  };
+
+  const buildAlertMessage = (rows) => [
+    companyName,
+    '',
+    'Kindly pay the due amount for below chit group details.',
+    '',
+    '```',
+    buildDueTable(rows),
+    '```',
+    '',
+    'Thanks',
+  ].join('\n');
+
+  const buildThisDueAlert = (person) => buildAlertMessage([person]);
+
+  const buildAllDueAlert = (person) => buildAlertMessage(duesForSubscriber(person));
+
+  const renderAlertButton = (person, className = '') => (
+    <button
+      type="button"
+      onClick={() => {
+        setAlertPreview(null);
+        setAlertReceivable(person);
+      }}
+      className={`py-2 px-3 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-1 ${className}`}
+    >
+      <FaWhatsapp className="w-4 h-4" />
+      Alert
+    </button>
+  );
 
   const getReceivableKey = (person, index) =>
     person.unique_id || person.id || `${person.group_id || 'group'}-${person.auct_date || 'date'}-${index}`;
@@ -247,6 +424,7 @@ const Receivable = () => {
         <td colSpan={6} className="px-4 py-4 text-sm font-semibold text-gray-900">
           Summary — {items.length} {items.length === 1 ? 'record' : 'records'}
         </td>
+        <td className="px-4 py-4 text-sm font-semibold text-gray-700">—</td>
         <td className="px-4 py-4 text-sm font-bold text-blue-700">
           {formatCurrency(totals.totalDue)}
         </td>
@@ -530,6 +708,11 @@ const Receivable = () => {
             </div>
           </div>
 
+          <div className="mb-3 text-center p-2 sm:p-3 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="text-[10px] sm:text-xs text-gray-500 font-medium mb-1 uppercase tracking-wide">Due no.</div>
+            <div className="text-sm sm:text-lg font-bold text-gray-900">{formatReceivableDueNo(person)}</div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4 sm:mb-6">
             <div className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg min-w-0">
               <div className="text-[10px] sm:text-xs text-blue-600 font-medium mb-1">Total Due</div>
@@ -545,15 +728,18 @@ const Receivable = () => {
             </div>
           </div>
 
-          {canPayReceivable && (
-            <button
-              onClick={() => openPaymentModal(person)}
-              className="w-full py-3 px-4 bg-gradient-to-r from-custom-red to-red-600 text-white font-semibold rounded-lg hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
-            >
-              <FiDollarSign className="w-5 h-5" />
-              Process Payment
-            </button>
-          )}
+          <div className="flex flex-col sm:flex-row gap-2">
+            {canPayReceivable && (
+              <button
+                onClick={() => openPaymentModal(person)}
+                className="flex-1 py-3 px-4 bg-gradient-to-r from-custom-red to-red-600 text-white font-semibold rounded-lg hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
+              >
+                <FiDollarSign className="w-5 h-5" />
+                Process Payment
+              </button>
+            )}
+            {renderAlertButton(person, 'flex-1')}
+          </div>
         </div>
       </div>
     );
@@ -586,6 +772,11 @@ const Receivable = () => {
         </button>
       </div>
 
+      <div className="mb-3 text-center p-2 bg-gray-50 rounded-lg border border-gray-200">
+        <p className="text-[10px] text-gray-500 font-medium uppercase">Due no.</p>
+        <p className="text-sm font-bold text-gray-900">{formatReceivableDueNo(person)}</p>
+      </div>
+
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3">
         <div className="text-center p-2 bg-blue-50 rounded-lg min-w-0">
           <p className="text-[10px] text-blue-600 font-medium">Due</p>
@@ -601,16 +792,19 @@ const Receivable = () => {
         </div>
       </div>
 
-      {canPayReceivable && (
-        <button
-          type="button"
-          onClick={() => openPaymentModal(person)}
-          className="w-full py-2.5 sm:py-3 px-4 bg-custom-red text-white font-semibold rounded-lg hover:bg-red-600 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
-        >
-          <FiDollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
-          Process Payment
-        </button>
-      )}
+      <div className="flex gap-2">
+        {canPayReceivable && (
+          <button
+            type="button"
+            onClick={() => openPaymentModal(person)}
+            className="flex-1 py-2.5 sm:py-3 px-4 bg-custom-red text-white font-semibold rounded-lg hover:bg-red-600 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+          >
+            <FiDollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
+            Process Payment
+          </button>
+        )}
+        {renderAlertButton(person, 'flex-1')}
+      </div>
     </div>
   );
 
@@ -629,9 +823,10 @@ const Receivable = () => {
                 <th className="px-4 py-3 text-left text-sm font-semibold">Photo</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Subscriber</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Group</th>
-                <th className="px-4 py-3 text-left text-sm font-semibold">Auction</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold">{renderSortHeader('Auction', 'auct_date')}</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Area</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Advance</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold">{renderSortHeader('Due no.', 'due_number')}</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Total Due</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Paid</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Balance</th>
@@ -665,22 +860,26 @@ const Receivable = () => {
                       {formatCurrency(person?.total_advance_balance || 0)}
                     </button>
                   </td>
+                  <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">
+                    {formatReceivableDueNo(person)}
+                  </td>
                   <td className="px-4 py-3 text-sm font-semibold text-blue-700">{formatCurrency(person.rbtotal)}</td>
                   <td className="px-4 py-3 text-sm font-semibold text-green-700">{formatCurrency(person.rbpaid)}</td>
                   <td className="px-4 py-3 text-sm font-semibold text-red-700">{formatCurrency(person.rbdue)}</td>
                   <td className="px-4 py-3">
-                    {canPayReceivable ? (
-                      <button
-                        type="button"
-                        onClick={() => openPaymentModal(person)}
-                        className="px-3 py-2 bg-custom-red text-white text-sm font-medium rounded-lg hover:bg-red-600 transition-colors flex items-center gap-1"
-                      >
-                        <FiDollarSign className="w-4 h-4" />
-                        Pay
-                      </button>
-                    ) : (
-                      <span className="text-xs text-gray-400">View only</span>
-                    )}
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      {canPayReceivable ? (
+                        <button
+                          type="button"
+                          onClick={() => openPaymentModal(person)}
+                          className="px-3 py-2 bg-custom-red text-white text-sm font-medium rounded-lg hover:bg-red-600 transition-colors flex items-center gap-1"
+                        >
+                          <FiDollarSign className="w-4 h-4" />
+                          Pay
+                        </button>
+                      ) : null}
+                      {renderAlertButton(person, 'whitespace-nowrap')}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -769,16 +968,14 @@ const Receivable = () => {
     };
   };
 
-  const isInitialLoad = isLoading && receivables.length === 0;
+  const isInitialLoad = !hasLoaded || (isLoading && receivables.length === 0);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-2 sm:p-3 md:p-4 overflow-x-hidden">
+      <LoadingBar isLoading={isLoading} />
       {isInitialLoad ? (
         <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <img src={loadingImage} alt="Loading..." className="w-20 h-20 mx-auto mb-4" />
-            <p className="text-gray-600 font-medium">Loading receivables...</p>
-          </div>
+          <Loading label="Loading receivables..." />
         </div>
       ) : (
         <div className="max-w-7xl mx-auto w-full">
@@ -838,7 +1035,7 @@ const Receivable = () => {
 
             {/* Filters */}
             <div className="p-3 sm:p-4 md:p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-4">
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <FiSearch className="h-5 w-5 text-gray-400" />
@@ -861,6 +1058,19 @@ const Receivable = () => {
                     placeholder="Search by subscriber name"
                     value={subscriberFilter}
                     onChange={(e) => setSubscriberFilter(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-custom-red focus:border-transparent transition-all duration-200 text-sm sm:text-base"
+                  />
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <FiCalendar className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Auction date"
+                    value={auctionDateFilter}
+                    onChange={(e) => setAuctionDateFilter(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-custom-red focus:border-transparent transition-all duration-200 text-sm sm:text-base"
                   />
                 </div>
@@ -893,21 +1103,79 @@ const Receivable = () => {
               </div>
 
               {/* Results Summary */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 text-sm text-gray-600">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <span>Showing {filteredReceivables.length} of {receivables.length} receivables</span>
-                  {(groupFilter || subscriberFilter || areaFilter) && (
-                    <span className="text-custom-red font-medium">Filters applied</span>
-                  )}
+              <div className="flex flex-col gap-3 text-sm text-gray-600">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span>Showing {filteredReceivables.length} of {receivables.length} receivables</span>
+                    {(groupFilter || subscriberFilter || auctionDateFilter || areaFilter || selectedGroupId) && (
+                      <span className="text-custom-red font-medium">Filters applied</span>
+                    )}
+                  </div>
+                  {renderViewToggle()}
                 </div>
-                {renderViewToggle()}
+                {groupOptions.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGroupId('')}
+                      className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
+                        !selectedGroupId
+                          ? 'bg-red-600 text-white border-red-600'
+                          : 'bg-white text-gray-700 border-gray-300 hover:border-red-400 hover:text-red-700'
+                      }`}
+                    >
+                      All ({receivables.length})
+                    </button>
+                    {groupOptions.map((group) => {
+                      const active = selectedGroupId === group.id;
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          title={group.name}
+                          onClick={() => setSelectedGroupId(active ? '' : group.id)}
+                          className={`max-w-full px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors truncate ${
+                            active
+                              ? 'bg-red-600 text-white border-red-600'
+                              : 'bg-white text-gray-700 border-gray-300 hover:border-red-400 hover:text-red-700'
+                          }`}
+                        >
+                          {group.name} ({group.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2 md:hidden">
+                  <span className="text-xs font-semibold text-gray-500">Sort:</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('auct_date')}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      sortKey === 'auct_date' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-300'
+                    }`}
+                  >
+                    Auction
+                    {sortKey === 'auct_date' && sortDir === 'asc' ? <FiChevronUp className="w-3 h-3" /> : <FiChevronDown className="w-3 h-3" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('due_number')}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      sortKey === 'due_number' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-300'
+                    }`}
+                  >
+                    Due no.
+                    {sortKey === 'due_number' && sortDir === 'asc' ? <FiChevronUp className="w-3 h-3" /> : <FiChevronDown className="w-3 h-3" />}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Receivables List */}
           {filteredReceivables.length > 0 ? (
-            renderPaginatedReceivables(filteredReceivables)
+            renderPaginatedReceivables(sortedReceivables)
           ) : (
             <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-12 text-center">
               <div className="w-24 h-24 mx-auto mb-6 bg-gray-100 rounded-full flex items-center justify-center">
@@ -920,7 +1188,7 @@ const Receivable = () => {
                   : "No receivables match your current filter criteria."
                 }
               </p>
-              {(groupFilter || subscriberFilter || areaFilter) && (
+              {(groupFilter || subscriberFilter || auctionDateFilter || areaFilter || selectedGroupId) && (
                 <button
                   onClick={clearFilters}
                   className="px-6 py-2 bg-custom-red text-white rounded-lg hover:bg-red-600 transition-colors duration-200"
@@ -941,6 +1209,77 @@ const Receivable = () => {
           receivable={selectedReceivable}
           fetchReceivables={fetchReceivables}
         />
+      )}
+
+      {alertReceivable && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className={`bg-white rounded-xl shadow-2xl w-full p-6 ${alertPreview ? 'max-w-2xl' : 'max-w-md'}`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  {alertPreview ? 'Confirm alert' : 'Alert'}
+                </h3>
+                <p className="text-sm text-gray-600 mt-1">
+                  {alertPreview
+                    ? `This message will be sent to ${alertReceivable.name || 'this subscriber'}.`
+                    : `Send a WhatsApp alert to ${alertReceivable.name || 'this subscriber'}.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAlertReceivable(null);
+                  setAlertPreview(null);
+                }}
+                className="p-2 rounded-lg hover:bg-gray-100"
+                aria-label="Close"
+              >
+                <FiX className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            {alertPreview ? (
+              <>
+                <pre className="whitespace-pre overflow-auto max-h-[50vh] text-xs sm:text-sm font-mono bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-800">
+                  {alertPreview}
+                </pre>
+                <div className="flex gap-3 mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setAlertPreview(null)}
+                    className="flex-1 py-3 px-4 border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openWhatsAppAlert(alertReceivable, alertPreview)}
+                    className="flex-1 py-3 px-4 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 flex items-center justify-center gap-2"
+                  >
+                    <FaWhatsapp className="w-4 h-4" />
+                    Confirm
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAlertPreview(buildThisDueAlert(alertReceivable))}
+                  className="w-full py-3 px-4 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700"
+                >
+                  This Due
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlertPreview(buildAllDueAlert(alertReceivable))}
+                  className="w-full py-3 px-4 border border-green-600 text-green-700 font-semibold rounded-lg hover:bg-green-50"
+                >
+                  All Due ({duesForSubscriber(alertReceivable).length})
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Advance 360° Modal */}

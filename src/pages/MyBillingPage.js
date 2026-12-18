@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useBilling } from '../context/billing_context';
 import { useUserContext } from '../context/user_context';
 import { MANUAL_CRON_ENABLED } from '../utils/apiConfig';
 import { getLivePlanPrice } from '../utils/billingPlans';
+import { getBillingAppLabel } from '../utils/billingAppLabels';
 import {
     formatBillingAmount,
     getBillingPaymentSummary,
@@ -13,7 +15,6 @@ import PlansSelection from '../components/PlansSelection';
 import PlanUpgradeForm from '../components/PlanUpgradeForm';
 import BillingPaymentModal from '../components/BillingPaymentModal';
 import BillingCycleChangePanel from '../components/BillingCycleChangePanel';
-import loadingImage from '../images/preloader.gif';
 
 const MyBillingPage = () => {
     const { user } = useUserContext();
@@ -36,15 +37,14 @@ const MyBillingPage = () => {
         resetBillingData
     } = useBilling();
 
-    const appLabel = {
-        CHIT_FUND: 'Chit Fund',
-        DAILY_COLLECTION: 'Daily Collection',
-        VEHICLE_FINANCE: 'Vehicle Finance',
-        PERSONAL_LOAN: 'Personal Loan',
-        PERSONAL_FINANCE: 'Personal Finance',
-    }[appCode] || appCode;
+    const appLabel = getBillingAppLabel(appCode);
+    const location = useLocation();
 
-    const [activeTab, setActiveTab] = useState('billing');
+    const [activeTab, setActiveTab] = useState(
+        new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('tab') === 'plans'
+            ? 'plans'
+            : 'billing'
+    );
     const [selectedPlan, setSelectedPlan] = useState(null);
     const [showUpgradeForm, setShowUpgradeForm] = useState(false);
     const [showPaymentHistoryDebug, setShowPaymentHistoryDebug] = useState(false);
@@ -64,6 +64,11 @@ const MyBillingPage = () => {
         fetchPaymentHistory();
         fetchAvailablePlans();
     }, [user]);
+
+    useEffect(() => {
+        const tab = new URLSearchParams(location.search || '').get('tab');
+        if (tab === 'plans') setActiveTab('plans');
+    }, [location.search]);
 
     // Debug billing cycles when data is loaded
     useEffect(() => {
@@ -641,7 +646,7 @@ const MyBillingPage = () => {
     if (isLoading && !hasLoaded) {
         return (
             <div className="flex min-h-[50vh] items-center justify-center bg-gray-50">
-                <img src={loadingImage} className="loading-img" alt="" style={{ marginTop: 0 }} />
+                <Loading />
             </div>
         );
     }

@@ -43,6 +43,18 @@ const APPS = [
         title: "Rental",
         plain: "Properties & rent",
     },
+    {
+        code: "DBX",
+        color: "violet",
+        title: "Documents",
+        plain: "PDF & image box",
+    },
+    {
+        code: "VP",
+        color: "blue",
+        title: "Parking",
+        plain: "Slots, tickets & pay",
+    },
 ];
 
 const colorMap = {

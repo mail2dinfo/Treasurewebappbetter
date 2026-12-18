@@ -397,6 +397,7 @@ const PayablePaymentModal = ({ isOpen, onClose, payable, fetchPayables }) => {
                                         key={`payable-pdf-${receiptData.billNumber ?? receiptData.paymentId ?? 'new'}`}
                                         document={
                                             <ReceivableReceitPdf
+                                                title="Payable Details"
                                                 receivableData={{
                                                     ...receiptData,
                                                     billNumber: receiptData.billNumber ?? receiptData.paymentId,

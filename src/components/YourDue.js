@@ -79,6 +79,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
         try {
             await downloadPdfDocument(
                 <ReceivableReceitPdf
+                    title="Payable Details"
                     receivableData={{
                         subscriberName: name,
                         billNumber: payment.id,
@@ -316,11 +317,18 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                 total_supposed_to_pay,
                                 total_paid_amount,
                                 total_outstanding_balance,
-                                payment_mode,
                             } = item;
 
                             const formattedAuctionDate = formatDate(auct_date);
                             const paymentsList = getPaymentsList(item);
+                            const paymentModeLabel = paymentsList
+                                .map((payment) => payment.payment_method)
+                                .filter(Boolean)
+                                .join(', ') || '—';
+                            const paymentDateLabel = paymentsList
+                                .map((payment) => formatDate(payment.transacted_date || payment.created_at))
+                                .filter(Boolean)
+                                .join(', ') || '—';
                             const groupName = groupData?.results?.groupName || groupData?.groupName || 'N/A';
                             const rowKey = groupaccountid || `${auct_date}-${index}`;
 
@@ -426,7 +434,8 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                             amountTaken: total_supposed_to_pay ?? 0,
                                                             prizeMoney: total_supposed_to_pay ?? 0,
                                                             balance: total_outstanding_balance ?? 0,
-                                                            paymentMode: payment_mode ?? 'Online',
+                                                            paymentMode: paymentModeLabel,
+                                                            paymentDate: paymentDateLabel,
                                                             groupName,
                                                             amount: groupData?.results?.amount || groupData?.amount || 'N/A',
                                                             startDate: formatDate(groupData?.results?.startDate) || formatDate(groupData?.results?.start_date) || formatDate(groupData?.startDate) || formatDate(groupData?.start_date) || 'N/A',
@@ -517,7 +526,8 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                             amountTaken: total_supposed_to_pay ?? 0,
                                                             prizeMoney: total_supposed_to_pay ?? 0,
                                                             balance: total_outstanding_balance ?? 0,
-                                                            paymentMode: payment_mode ?? 'Online',
+                                                            paymentMode: paymentModeLabel,
+                                                            paymentDate: paymentDateLabel,
                                                             groupName,
                                                             amount: groupData?.results?.amount || groupData?.amount || 'N/A',
                                                             startDate: formatDate(groupData?.results?.startDate) || formatDate(groupData?.results?.start_date) || formatDate(groupData?.startDate) || formatDate(groupData?.start_date) || 'N/A',

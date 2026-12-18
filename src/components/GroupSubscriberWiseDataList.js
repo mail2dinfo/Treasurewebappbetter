@@ -7,10 +7,11 @@ import { FiDownload } from 'react-icons/fi';
 import { FaPlus, FaMinus, FaWhatsapp } from "react-icons/fa";
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import Mypdf from '../components/PDF/Mypdf';
-import loadingImage from "../images/preloader.gif";
 import ReceivableReceitPdf from "./PDF/ReceivableReceitPdf";
 import { toast } from 'react-toastify';
 import { useGroupDetailsContext } from "../context/group_context";
+import Loading from './Loading';
+import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 
 const GroupSubscriberWiseDataList = ({ items }) => {
     const { groupId } = useParams();
@@ -114,6 +115,16 @@ const GroupSubscriberWiseDataList = ({ items }) => {
 
     const formatBillAmount = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 
+    const paymentsOf = (auctionItem) => {
+        const raw = auctionItem?.payments;
+        if (!Array.isArray(raw)) return [];
+        return raw
+            .flatMap((entry) => (Array.isArray(entry) ? entry : [entry]))
+            .filter((payment) => payment && (payment.id != null || payment.payment_amount != null));
+    };
+
+    const dueNoForAuction = (auctionItem) => formatReceivableDueNo(auctionItem);
+
     const sendBillToSubscriber = (payment, auctionItem) => {
         const phoneSource =
             selectedSubscriber?.phone
@@ -136,6 +147,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
             `Subscriber Name: ${selectedSubscriber?.name || auctionItem?.name || '-'}`,
             `Receivable Date: ${formatBillDate(auctionItem?.auct_date)}`,
             `Group Name: ${groupName || '-'}`,
+            `Due no.: ${dueNoForAuction(auctionItem)}`,
             `Auction Date: ${formatBillDate(auctionItem?.auct_date)}`,
             `Amount Paid (toward due): ${formatBillAmount(payment.payment_amount)}`,
             `Cash Collected: ${formatBillAmount(payment.payment_amount)}`,
@@ -225,7 +237,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                 <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto">
                     {modalLoading ? (
                         <div className="flex flex-col items-center justify-center py-16 px-8">
-                            <img src={loadingImage} alt="loading" className="w-20 h-20 mb-4" />
+                            <Loading />
                             <p className="text-gray-500 text-sm font-medium">
                                 Loading subscriber details...
                             </p>
@@ -333,7 +345,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                                                             <React.Fragment key={index}>
                                                                 <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
                                                                     <td className="px-4 py-3 flex items-center">
-                                                                        {item.payments?.length > 0 && (
+                                                                        {paymentsOf(item).length > 0 && (
                                                                             <button
                                                                                 onClick={() => toggleExpandRow(index)}
                                                                                 className="mr-3 p-1 text-custom-red hover:bg-red-100 rounded-full transition-colors duration-200"
@@ -347,12 +359,12 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                                                                     <td className="px-4 py-3 text-sm font-medium text-green-600">₹{item.total_paid_amount || 0}</td>
                                                                     <td className="px-4 py-3 text-sm font-medium text-orange-600">₹{item.total_outstanding_balance || 0}</td>
                                                                     <td className="px-4 py-3 text-xs text-gray-500">
-                                                                        {item.payments?.length > 0 ? "Expand to download bills" : "-"}
+                                                                        {paymentsOf(item).length > 0 ? "Expand to download bills" : "-"}
                                                                     </td>
                                                                 </tr>
 
                                                                 {/* Expanded Payments */}
-                                                                {expandedRowIndex === index && item.payments?.length > 0 && (
+                                                                {expandedRowIndex === index && paymentsOf(item).length > 0 && (
                                                                     <tr>
                                                                         <td colSpan="6" className="bg-gray-50 p-0">
                                                                             <div className="p-4">
@@ -371,8 +383,8 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                                                                                                 </tr>
                                                                                             </thead>
                                                                                             <tbody>
-                                                                                                {item.payments.map((p) => (
-                                                                                                    <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
+                                                                                                {paymentsOf(item).map((p, paymentIndex) => (
+                                                                                                    <tr key={p.id || `payment-${index}-${paymentIndex}`} className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
                                                                                                         <td className="px-3 py-2 text-sm font-semibold text-gray-800">{p.id}</td>
                                                                                                         <td className="px-3 py-2 text-sm text-gray-700">
                                                                                                             {p.transacted_date
@@ -398,6 +410,9 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                                                                                                                             paymentType: p.payment_type,
                                                                                                                             paymentMethod: p.payment_method,
                                                                                                                             groupName: groupName,
+                                                                                                                            dueNo: dueNoForAuction(item),
+                                                                                                                            dueNumber: item.due_number,
+                                                                                                                            dueTotal: item.due_total,
                                                                                                                             auctionDate: item.auct_date
                                                                                                                                 ? new Date(item.auct_date).toLocaleDateString()
                                                                                                                                 : '-',

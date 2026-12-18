@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { PDFDownloadLink } from '@react-pdf/renderer';
-import { FiArrowLeft, FiBarChart2, FiEdit2, FiEye, FiFileText, FiGrid, FiList, FiLogOut, FiMapPin, FiMinus, FiPlus, FiTrash2, FiUsers, FiX } from 'react-icons/fi';
+import { FiArrowLeft, FiBarChart2, FiEdit2, FiEye, FiFileText, FiGrid, FiLayers, FiList, FiLogOut, FiMapPin, FiMinus, FiPlus, FiTrash2, FiUsers, FiX } from 'react-icons/fi';
 import { API_BASE_URL, readApiResponse } from '../utils/apiConfig';
 import {
     CHIT_ADMINISTRATION_CATEGORIES,
@@ -49,10 +49,16 @@ import HhSearchableSelect from '../components/hospitalManagement/HhSearchableSel
 import { useUserContext } from '../context/user_context';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import MyTreasureBrand from '../components/MyTreasureBrand';
+import Loading from '../components/Loading';
 import CollectorDashboardModal from '../components/CollectorDashboardModal';
 import ChitFundOfferLetterPDF from '../components/chitFund/PDF/ChitFundOfferLetterPDF';
 import VehicleFinanceOfferLetterPDF from '../components/vehicleFinance/PDF/VehicleFinanceOfferLetterPDF';
 import VehicleFinanceCollectorAssignmentModal from '../components/vehicleFinance/VehicleFinanceCollectorAssignmentModal';
+import DailyCollectionCollectorAssignmentModal from '../components/dailyCollection/DailyCollectionCollectorAssignmentModal';
+import DailyCollectionCollectorDashboardModal from '../components/dailyCollection/DailyCollectionCollectorDashboardModal';
+import DeepavaliCollectorGroupAssignmentModal from '../components/deepavaliChits/DeepavaliCollectorGroupAssignmentModal';
+import DeepavaliCollectorDashboardModal from '../components/deepavaliChits/DeepavaliCollectorDashboardModal';
+import { DP_COLLECTOR_OPT_IN_FEATURES } from '../components/deepavaliChits/deepavaliMenuItems';
 
 const MANAGER_SCOPE_PERMISSIONS = {
     CHIT_FUND: {
@@ -433,6 +439,61 @@ const MANAGER_SCOPE_PERMISSIONS = {
             'hh_settings',
         ],
     },
+    DAILY_COLLECTION: {
+        appLabel: 'Daily Collection',
+        accessAny: [
+            'dc_employee_manage',
+            'dc_settings',
+        ],
+        manageAll: 'dc_employee_manage',
+        employeeAdd: 'dc_employee_manage',
+        collectorView: ['dc_employee_manage', 'dc_collections'],
+        collectorAdd: 'dc_employee_manage',
+        collectorEdit: 'dc_employee_manage',
+        collectorDelete: 'dc_employee_manage',
+        collectorAssignArea: 'dc_employee_manage',
+        collectorOffer: null,
+        managerView: 'dc_employee_manage',
+        accountantAdd: 'dc_employee_manage',
+        accountantEdit: 'dc_employee_manage',
+        accountantDelete: 'dc_employee_manage',
+        accountantOffer: null,
+        accountantViewKeys: ['dc_employee_manage', 'dc_ledger'],
+        managerCreatableRoles: ['COLLECTOR', 'ACCOUNTANT'],
+        ownerCreatableRoles: ['MANAGER', 'COLLECTOR', 'ACCOUNTANT'],
+        blockedDelegation: [
+            'people_access_manage',
+            'dc_employee_manage',
+            'dc_settings',
+        ],
+    },
+    DEEPAVALI_CHITS: {
+        appLabel: 'Deepavali Chits',
+        accessAny: [
+            'dp_employee_manage',
+            'dp_company_manage',
+        ],
+        manageAll: 'dp_employee_manage',
+        employeeAdd: 'dp_employee_manage',
+        collectorView: ['dp_employee_manage', 'dp_collections'],
+        collectorAdd: 'dp_employee_manage',
+        collectorEdit: 'dp_employee_manage',
+        collectorDelete: 'dp_employee_manage',
+        collectorAssignArea: 'dp_employee_manage',
+        collectorOffer: null,
+        managerView: 'dp_employee_manage',
+        accountantAdd: 'dp_employee_manage',
+        accountantEdit: 'dp_employee_manage',
+        accountantDelete: 'dp_employee_manage',
+        accountantOffer: null,
+        accountantViewKeys: ['dp_employee_manage', 'dp_ledger'],
+        managerCreatableRoles: ['COLLECTOR', 'ACCOUNTANT'],
+        ownerCreatableRoles: ['MANAGER', 'COLLECTOR', 'ACCOUNTANT'],
+        blockedDelegation: [
+            'people_access_manage',
+            'dp_employee_manage',
+        ],
+    },
 };
 
 const emptyProfile = {
@@ -457,7 +518,10 @@ const APP_DISPLAY_ORDER = [
     'HOSTEL_MANAGEMENT',
     'MUTTON_STALL',
     'HOSPITAL_MANAGEMENT',
+    'DOCUMENTS',
+    'VEHICLE_PARKING',
     'DAILY_COLLECTION',
+    'DEEPAVALI_CHITS',
     'PERSONAL_LOAN',
     'TWO_WHEELER_FINANCE',
     'UNASSIGNED',
@@ -470,7 +534,10 @@ const defaultAppLabel = (appCode) => {
         HOSTEL_MANAGEMENT: 'Hostel Management',
         MUTTON_STALL: 'Mutton Stall',
         HOSPITAL_MANAGEMENT: 'Hospital Management',
+        DOCUMENTS: 'Documents',
+        VEHICLE_PARKING: 'Vehicle Parking',
         DAILY_COLLECTION: 'Daily Collection',
+        DEEPAVALI_CHITS: 'Deepavali Chits',
         PERSONAL_LOAN: 'Personal Loan',
         TWO_WHEELER_FINANCE: 'Two Wheeler Finance',
         UNASSIGNED: 'Unassigned',
@@ -504,6 +571,14 @@ const getFeatureKey = (feature) => (
 const getFeatureLabel = (feature) => (
     typeof feature === 'string' ? feature : feature.displayName || feature.display_name || feature.name || getFeatureKey(feature)
 );
+
+const defaultRolePermissions = (appCode, roleCode, featureKeys) => {
+    if (String(appCode || '').toUpperCase() === 'DEEPAVALI_CHITS'
+        && String(roleCode || '').toUpperCase() === 'COLLECTOR') {
+        return (featureKeys || []).filter((key) => !DP_COLLECTOR_OPT_IN_FEATURES.includes(key));
+    }
+    return featureKeys || [];
+};
 
 const EMPLOYEE_ROLES = ['MANAGER', 'COLLECTOR', 'ACCOUNTANT', 'RECEPTIONIST', 'KITCHEN_STAFF', 'SALESMAN', 'PHARMACIST', 'DOCTOR', 'NURSE', 'COMPOUNDER'];
 const ROLE_DISPLAY_NAME = {
@@ -566,6 +641,8 @@ const FALLBACK_APP_CATALOG = [
             fallbackFeature('dc_collections', 'Collections', 'Collections', ['MANAGER', 'COLLECTOR']),
             fallbackFeature('dc_ledger', 'Ledger', 'Accounting', ['ACCOUNTANT']),
             fallbackFeature('dc_reports', 'Reports', 'Reports', ['MANAGER', 'ACCOUNTANT']),
+            fallbackFeature('dc_employee_manage', 'Manage Employees', 'Employee', ['MANAGER']),
+            fallbackFeature('dc_settings', 'Admin Settings', 'Settings', ['MANAGER']),
         ],
     },
     {
@@ -579,6 +656,55 @@ const FALLBACK_APP_CATALOG = [
             fallbackFeature('pl_collections', 'Collections', 'Collections', ['MANAGER', 'COLLECTOR']),
             fallbackFeature('pl_ledger', 'Ledger', 'Accounting', ['ACCOUNTANT']),
             fallbackFeature('pl_reports', 'Reports', 'Reports', ['MANAGER', 'ACCOUNTANT']),
+        ],
+    },
+    {
+        appCode: 'DOCUMENTS',
+        displayName: 'Documents',
+        description: 'Document box — store, preview, and download PDF and images',
+        features: [
+            fallbackFeature('dbx_box_view', 'View Documents', 'Documents Box', ['USER', 'MANAGER']),
+            fallbackFeature('dbx_box_manage', 'Manage Documents', 'Documents Box', ['USER', 'MANAGER']),
+        ],
+    },
+    {
+        appCode: 'VEHICLE_PARKING',
+        displayName: 'Vehicle Parking',
+        description: 'Parking locations, slots, check-in/out, payments and ledger',
+        features: [
+            fallbackFeature('vp_dashboard', 'View Dashboard', 'Overview', ['USER', 'MANAGER', 'COLLECTOR', 'ACCOUNTANT']),
+            fallbackFeature('vp_checkin', 'Vehicle Check-In', 'Parking', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('vp_checkout', 'Vehicle Check-Out', 'Parking', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('vp_slots_manage', 'Manage Slots', 'Parking Slots', ['USER', 'MANAGER']),
+            fallbackFeature('vp_rates_manage', 'Manage Rates', 'Masters', ['USER', 'MANAGER']),
+            fallbackFeature('vp_ledger', 'Ledger', 'Accounts', ['USER', 'MANAGER', 'ACCOUNTANT']),
+            fallbackFeature('vp_reports', 'Reports', 'Reports', ['USER', 'MANAGER', 'ACCOUNTANT']),
+            fallbackFeature('vp_staff_manage', 'Manage Staff', 'Staff', ['USER', 'MANAGER']),
+            fallbackFeature('vp_view_vehicle', 'View Vehicles', 'Parking', ['USER', 'MANAGER', 'COLLECTOR', 'ACCOUNTANT']),
+            fallbackFeature('vp_shifts', 'Shifts & Daily Closing', 'Operations', ['USER', 'MANAGER']),
+            fallbackFeature('vp_settings', 'Company & Location Settings', 'Settings', ['USER', 'MANAGER']),
+            fallbackFeature('vp_expenses', 'Record Expenses', 'Accounts', ['USER', 'MANAGER', 'ACCOUNTANT']),
+        ],
+    },
+    {
+        appCode: 'DEEPAVALI_CHITS',
+        displayName: 'Deepavali Chits',
+        description: 'Deepavali chit groups, collections, receipts and ledger',
+        features: [
+            fallbackFeature('dp_dashboard', 'View Dashboard', 'Overview', ['USER', 'MANAGER', 'COLLECTOR', 'ACCOUNTANT']),
+            fallbackFeature('dp_company_manage', 'Manage Company', 'Administration', ['USER']),
+            fallbackFeature('dp_employee_manage', 'Manage Employees', 'Administration', ['USER', 'MANAGER']),
+            fallbackFeature('dp_groups', 'Groups', 'Operations', ['USER', 'MANAGER']),
+            fallbackFeature('dp_group_slot_delete', 'Delete slots', 'Groups', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('dp_subscribers', 'View', 'Subscribers', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('dp_subscriber_add', 'Add', 'Subscribers', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('dp_subscriber_edit', 'Edit', 'Subscribers', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('dp_subscriber_delete', 'Delete', 'Subscribers', ['USER', 'MANAGER', 'COLLECTOR']),
+            fallbackFeature('dp_collections', 'Collections', 'Operations', ['USER', 'MANAGER', 'COLLECTOR', 'ACCOUNTANT']),
+            fallbackFeature('dp_payables', 'Prize Payables', 'Operations', ['USER', 'MANAGER', 'ACCOUNTANT']),
+            fallbackFeature('dp_ledger', 'Ledger', 'Accounting', ['USER', 'ACCOUNTANT']),
+            fallbackFeature('dp_reports', 'Reports', 'Reports', ['USER', 'MANAGER', 'ACCOUNTANT']),
+            fallbackFeature('people_access_manage', 'People & Access', 'Administration', ['USER']),
         ],
     },
 ];
@@ -698,7 +824,12 @@ const getRoles = (app) => {
         const employeeRoles = configuredRoles.filter((role) => EMPLOYEE_ROLES.includes(getRoleCode(role)));
         if (employeeRoles.length) return employeeRoles;
     }
-    return EMPLOYEE_ROLES.map((roleCode) => ({ roleCode }));
+    const appCode = getAppCode(app);
+    const scopedRoles = MANAGER_SCOPE_PERMISSIONS[appCode]?.ownerCreatableRoles;
+    const fallback = (scopedRoles && scopedRoles.length)
+        ? scopedRoles
+        : ['MANAGER', 'COLLECTOR', 'ACCOUNTANT'];
+    return fallback.map((roleCode) => ({ roleCode, displayName: ROLE_DISPLAY_NAME[roleCode] || roleCode }));
 };
 // Owner hub is gated by account ownership — not shown as a Step 3 checkbox.
 const STEP3_HIDDEN_FEATURE_KEYS = new Set(['people_access_manage']);
@@ -860,6 +991,8 @@ const PlatformEmployeesPage = ({
     const scopedAppLabel = scopeConfig.appLabel;
     const isVfScoped = appScope === 'VEHICLE_FINANCE';
     const isChitScoped = appScope === 'CHIT_FUND';
+    const isDpScoped = appScope === 'DEEPAVALI_CHITS';
+    const isDcScoped = appScope === 'DAILY_COLLECTION';
     const isHmScoped = appScope === 'HOSTEL_MANAGEMENT';
     const isMsScoped = appScope === 'MUTTON_STALL';
     const isHhScoped = appScope === 'HOSPITAL_MANAGEMENT';
@@ -874,7 +1007,7 @@ const PlatformEmployeesPage = ({
         if (role === 'KITCHEN_STAFF') return appCode === 'HOSTEL_MANAGEMENT' || appCode === 'HOSPITAL_MANAGEMENT';
         if (HH_STAFF_ROLES.includes(role)) return appCode === 'HOSPITAL_MANAGEMENT';
         if (role === 'SALESMAN') return appCode === 'MUTTON_STALL';
-        return appCode === 'VEHICLE_FINANCE' || appCode === 'CHIT_FUND';
+        return appCode === 'VEHICLE_FINANCE' || appCode === 'CHIT_FUND' || appCode === 'DEEPAVALI_CHITS' || appCode === 'DAILY_COLLECTION';
     };
     const isScopedManager = Boolean(
         managerMode
@@ -1074,11 +1207,15 @@ const PlatformEmployeesPage = ({
         if (
             isVfScoped
             || isChitScoped
+            || isDpScoped
+            || isDcScoped
             || isHmScoped
             || isMsScoped
             || isHhScoped
             || appCode === 'VEHICLE_FINANCE'
             || appCode === 'CHIT_FUND'
+            || appCode === 'DEEPAVALI_CHITS'
+            || appCode === 'DAILY_COLLECTION'
             || appCode === 'HOSTEL_MANAGEMENT'
             || appCode === 'MUTTON_STALL'
             || appCode === 'HOSPITAL_MANAGEMENT'
@@ -1165,20 +1302,36 @@ const PlatformEmployeesPage = ({
     const showCollectorAccountantPackageHint = !managerMode && (
         isVfScoped
         || isChitScoped
+        || isDpScoped
+        || isDcScoped
         || selectedAppCodes.includes('VEHICLE_FINANCE')
         || selectedAppCodes.includes('CHIT_FUND')
+        || selectedAppCodes.includes('DEEPAVALI_CHITS')
+        || selectedAppCodes.includes('DAILY_COLLECTION')
     );
     const packageHintAppLabel = (
-        isChitScoped || (selectedAppCodes.includes('CHIT_FUND') && !selectedAppCodes.includes('VEHICLE_FINANCE'))
+        isDcScoped || (selectedAppCodes.includes('DAILY_COLLECTION') && !selectedAppCodes.includes('CHIT_FUND') && !selectedAppCodes.includes('VEHICLE_FINANCE') && !selectedAppCodes.includes('DEEPAVALI_CHITS'))
     )
-        ? 'Chit Fund'
-        : (isVfScoped || selectedAppCodes.includes('VEHICLE_FINANCE'))
-            ? 'Vehicle Finance'
-            : 'Chit Fund / Vehicle Finance';
+        ? 'Daily Collection'
+        : (
+        isDpScoped || (selectedAppCodes.includes('DEEPAVALI_CHITS') && !selectedAppCodes.includes('CHIT_FUND') && !selectedAppCodes.includes('VEHICLE_FINANCE'))
+    )
+        ? 'Deepavali Chits'
+        : (
+            isChitScoped || (selectedAppCodes.includes('CHIT_FUND') && !selectedAppCodes.includes('VEHICLE_FINANCE'))
+        )
+            ? 'Chit Fund'
+            : (isVfScoped || selectedAppCodes.includes('VEHICLE_FINANCE'))
+                ? 'Vehicle Finance'
+                : 'Chit Fund / Vehicle Finance';
     const [isSaving, setIsSaving] = useState(false);
     const [dashboardCollector, setDashboardCollector] = useState(null);
     const [collectorModalTab, setCollectorModalTab] = useState('assign');
     const [vfAreaEmployee, setVfAreaEmployee] = useState(null);
+    const [dcAreaEmployee, setDcAreaEmployee] = useState(null);
+    const [dpGroupEmployee, setDpGroupEmployee] = useState(null);
+    const [dpDashboardEmployee, setDpDashboardEmployee] = useState(null);
+    const [dcDashboardEmployee, setDcDashboardEmployee] = useState(null);
     const [viewEmployee, setViewEmployee] = useState(null);
     const [offerLetterData, setOfferLetterData] = useState(null);
     const [offerLetterLoading, setOfferLetterLoading] = useState(false);
@@ -1585,7 +1738,11 @@ const PlatformEmployeesPage = ({
                 appCode,
                 roleCode,
                 permissions: usesCollectorAccountantPackage(roleCode, appCode)
-                    ? getFeaturesForRoleAssignment(getStep3Features(app), roleCode, appCode).map(getFeatureKey).filter(Boolean)
+                    ? defaultRolePermissions(
+                        appCode,
+                        roleCode,
+                        getFeaturesForRoleAssignment(getStep3Features(app), roleCode, appCode).map(getFeatureKey).filter(Boolean)
+                    )
                     : getDefaultPermissions(role, app),
             }]
         );
@@ -1696,7 +1853,11 @@ const PlatformEmployeesPage = ({
                     appCode
                 );
                 const defaultPermissions = usesCollectorAccountantPackage(defaultRoleCode, appCode)
-                    ? roleFeatures.map(getFeatureKey).filter(Boolean)
+                    ? defaultRolePermissions(
+                        appCode,
+                        defaultRoleCode,
+                        roleFeatures.map(getFeatureKey).filter(Boolean)
+                    )
                     : getDefaultPermissions({ roleCode: defaultRoleCode }, app);
                 next.push({
                     appCode,
@@ -1767,7 +1928,11 @@ const PlatformEmployeesPage = ({
                         return [{
                             appCode: scopedAppCode,
                             roleCode: onlyRole,
-                            permissions: roleFeatures.map(getFeatureKey).filter(Boolean),
+                            permissions: defaultRolePermissions(
+                                scopedAppCode,
+                                onlyRole,
+                                roleFeatures.map(getFeatureKey).filter(Boolean)
+                            ),
                         }];
                     });
                 }
@@ -2129,17 +2294,7 @@ const PlatformEmployeesPage = ({
                 )}
                 {error && <div className="mb-5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">{error}</div>}
                 {isLoading ? (
-                    <div className="py-20" aria-busy="true" aria-label="Loading">
-                        <div className="fixed top-0 left-0 right-0 z-[200] h-1 bg-red-100 overflow-hidden">
-                            <div className="h-full w-1/3 bg-red-600 animate-[platformLoadBar_1.1s_ease-in-out_infinite]" />
-                        </div>
-                        <style>{`
-                            @keyframes platformLoadBar {
-                                0% { transform: translateX(-120%); }
-                                100% { transform: translateX(320%); }
-                            }
-                        `}</style>
-                    </div>
+                    <Loading fullscreen />
                 ) : visibleEmployees.length === 0 ? (
                     <div className="relative overflow-hidden bg-white rounded-2xl border border-gray-200 shadow-sm">
                         <div className="relative px-6 py-12 sm:px-12 sm:py-16 text-center">
@@ -2364,6 +2519,30 @@ const PlatformEmployeesPage = ({
                                                                             <span className={textTitle}>IFSC: </span>
                                                                             {employeeUser.bankIfsc || employeeUser.bank_ifsc || '—'}
                                                                         </p>
+                                                                        {isCollectorEmployee && appCode === 'DEEPAVALI_CHITS' && (() => {
+                                                                            const dpGroups = (employee.dpCollectorGroups || [])
+                                                                                .map((row) => row?.group_name || row?.group?.group_name)
+                                                                                .map((value) => String(value || '').trim())
+                                                                                .filter(Boolean);
+                                                                            return (
+                                                                                <p className={`break-words ${textBody}`}>
+                                                                                    <span className={textTitle}>Groups: </span>
+                                                                                    {dpGroups.length ? dpGroups.join(', ') : '—'}
+                                                                                </p>
+                                                                            );
+                                                                        })()}
+                                                                        {isCollectorEmployee && appCode === 'DAILY_COLLECTION' && (() => {
+                                                                            const dcAreas = (employee.dcCollectorAreas || [])
+                                                                                .map((area) => area?.aob || area?.area?.aob)
+                                                                                .map((value) => String(value || '').trim())
+                                                                                .filter(Boolean);
+                                                                            return (
+                                                                                <p className={`break-words ${textBody}`}>
+                                                                                    <span className={textTitle}>Areas: </span>
+                                                                                    {dcAreas.length ? dcAreas.join(', ') : '—'}
+                                                                                </p>
+                                                                            );
+                                                                        })()}
                                                                         {isCollectorEmployee && appCode === 'VEHICLE_FINANCE' && (() => {
                                                                             const regions = [...new Set(
                                                                                 (employee.catchmentAreas || employee.areas || [])
@@ -2402,6 +2581,76 @@ const PlatformEmployeesPage = ({
                                                                             className={btnSecondary}
                                                                         >
                                                                             <FiEye /> View
+                                                                        </button>
+                                                                    )}
+                                                                    {isCollectorEmployee && appCode === 'DEEPAVALI_CHITS' && (isOwner || canViewCollectors) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setDpDashboardEmployee({
+                                                                                id: employeeProfile.id || employee.id,
+                                                                                parent_membership_id:
+                                                                                    employeeProfile.parentMembershipId
+                                                                                    || employeeProfile.parent_membership_id
+                                                                                    || ownerMembershipId,
+                                                                                name: employeeUser.name || employeeProfile.employee_name || 'Collector',
+                                                                            })}
+                                                                            className={btnPrimary.replace('px-4 py-2.5', 'px-3 py-2')}
+                                                                            title="See how much this collector collected and what is pending"
+                                                                        >
+                                                                            <FiBarChart2 /> Dashboard
+                                                                        </button>
+                                                                    )}
+                                                                    {isCollectorEmployee && appCode === 'DEEPAVALI_CHITS' && canAssignCollectorArea && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setDpGroupEmployee({
+                                                                                id: employeeProfile.id || employee.id,
+                                                                                parent_membership_id:
+                                                                                    employeeProfile.parentMembershipId
+                                                                                    || employeeProfile.parent_membership_id
+                                                                                    || ownerMembershipId,
+                                                                                name: employeeUser.name || employeeProfile.employee_name || 'Collector',
+                                                                                dpCollectorGroups: employee.dpCollectorGroups || [],
+                                                                            })}
+                                                                            className={btnAccent}
+                                                                            title="Assign groups like Chit Fund Area of Business"
+                                                                        >
+                                                                            <FiLayers /> Assign group
+                                                                        </button>
+                                                                    )}
+                                                                    {isCollectorEmployee && appCode === 'DAILY_COLLECTION' && (isOwner || canViewCollectors) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setDcDashboardEmployee({
+                                                                                id: employeeProfile.id || employee.id,
+                                                                                parent_membership_id:
+                                                                                    employeeProfile.parentMembershipId
+                                                                                    || employeeProfile.parent_membership_id
+                                                                                    || ownerMembershipId,
+                                                                                name: employeeUser.name || employeeProfile.employee_name || 'Collector',
+                                                                            })}
+                                                                            className={btnPrimary.replace('px-4 py-2.5', 'px-3 py-2')}
+                                                                            title="See how much this collector has to collect"
+                                                                        >
+                                                                            <FiBarChart2 /> Dashboard
+                                                                        </button>
+                                                                    )}
+                                                                    {isCollectorEmployee && appCode === 'DAILY_COLLECTION' && canAssignCollectorArea && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setDcAreaEmployee({
+                                                                                id: employeeProfile.id || employee.id,
+                                                                                parent_membership_id:
+                                                                                    employeeProfile.parentMembershipId
+                                                                                    || employeeProfile.parent_membership_id
+                                                                                    || ownerMembershipId,
+                                                                                name: employeeUser.name || employeeProfile.employee_name || 'Collector',
+                                                                                dcCollectorAreas: employee.dcCollectorAreas || [],
+                                                                            })}
+                                                                            className={btnAccent}
+                                                                            title="Assign Daily Collection areas"
+                                                                        >
+                                                                            <FiMapPin /> Add Area
                                                                         </button>
                                                                     )}
                                                                     {isCollectorEmployee && appCode === 'VEHICLE_FINANCE' && canAssignCollectorArea && (
@@ -2724,7 +2973,7 @@ const PlatformEmployeesPage = ({
                                                 : (isHmScoped
                                                     ? 'Receptionist / Kitchen Staff'
                                                     : (isMsScoped ? 'Salesman' : 'Collector / Accountant')))
-                                            : ((isVfScoped || isChitScoped)
+                                            : ((isVfScoped || isChitScoped || isDpScoped || isDcScoped)
                                                 ? 'Manager · Collector / Accountant'
                                                 : (isHhScoped
                                                     ? 'Manager · Clinical staff roles'
@@ -2735,7 +2984,7 @@ const PlatformEmployeesPage = ({
                                             ? (isHhScoped
                                                 ? 'Choose a role (Receptionist, Pharmacist, Doctor, Nurse, Compounder), then tick responsibilities for that role. A role is enabled only if you have its Add permission.'
                                                 : 'Choose subordinate role(s). A role is enabled only if you have its Add permission (from People & Access).')
-                                            : (isVfScoped || isChitScoped || selectedAppCodes.includes('CHIT_FUND') || selectedAppCodes.includes('VEHICLE_FINANCE'))
+                                            : (isVfScoped || isChitScoped || isDpScoped || isDcScoped || selectedAppCodes.includes('CHIT_FUND') || selectedAppCodes.includes('VEHICLE_FINANCE') || selectedAppCodes.includes('DEEPAVALI_CHITS') || selectedAppCodes.includes('DAILY_COLLECTION'))
                                                 ? 'Assign Manager (duties & Administration), and/or Collector / Accountant with the same feature packages as on the Manager employees page.'
                                                 : (isHhScoped
                                                     ? 'Select Manager or a clinical staff role, then tick responsibilities (feature checkboxes) for that role.'
@@ -3168,6 +3417,26 @@ const PlatformEmployeesPage = ({
                 />
             )}
 
+            {dcDashboardEmployee && (
+                <DailyCollectionCollectorDashboardModal
+                    employee={dcDashboardEmployee}
+                    membershipId={ownerMembershipId}
+                    token={token}
+                    onClose={() => setDcDashboardEmployee(null)}
+                />
+            )}
+            {dcAreaEmployee && (
+                <DailyCollectionCollectorAssignmentModal
+                    employee={dcAreaEmployee}
+                    membershipId={ownerMembershipId}
+                    token={token}
+                    onClose={() => setDcAreaEmployee(null)}
+                    onAssigned={() => {
+                        setDcAreaEmployee(null);
+                        loadData();
+                    }}
+                />
+            )}
             {vfAreaEmployee && (
                 <VehicleFinanceCollectorAssignmentModal
                     employee={vfAreaEmployee}
@@ -3178,6 +3447,26 @@ const PlatformEmployeesPage = ({
                         setVfAreaEmployee(null);
                         loadData();
                     }}
+                />
+            )}
+            {dpGroupEmployee && (
+                <DeepavaliCollectorGroupAssignmentModal
+                    employee={dpGroupEmployee}
+                    membershipId={ownerMembershipId}
+                    token={token}
+                    onClose={() => setDpGroupEmployee(null)}
+                    onAssigned={() => {
+                        setDpGroupEmployee(null);
+                        loadData();
+                    }}
+                />
+            )}
+            {dpDashboardEmployee && (
+                <DeepavaliCollectorDashboardModal
+                    employee={dpDashboardEmployee}
+                    membershipId={ownerMembershipId}
+                    token={token}
+                    onClose={() => setDpDashboardEmployee(null)}
                 />
             )}
         </div>

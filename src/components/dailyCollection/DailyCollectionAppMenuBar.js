@@ -6,8 +6,10 @@ import {
     FiPackage,
     FiDollarSign,
     FiBookOpen,
+    FiBook,
     FiCreditCard,
     FiBarChart2,
+    FiSettings,
 } from 'react-icons/fi';
 import {
     DC_BASE_PATH,
@@ -20,8 +22,10 @@ const MENU_ICONS = {
     products: FiPackage,
     loans: FiDollarSign,
     ledger: FiBookOpen,
+    daybook: FiBook,
     collections: FiCreditCard,
     reports: FiBarChart2,
+    adminsettings: FiSettings,
 };
 
 const DailyCollectionAppMenuBar = ({ basePath = DC_BASE_PATH }) => {

@@ -2,14 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useBilling } from '../context/billing_context';
 import BillingPaymentModal from './BillingPaymentModal';
-import { formatBillingAmount } from '../utils/billingPaymentUtils';
-
-const APP_LABELS = {
-    CHIT_FUND: 'Chit Fund',
-    DAILY_COLLECTION: 'Daily Collection',
-    VEHICLE_FINANCE: 'Vehicle Finance',
-    PERSONAL_LOAN: 'Personal Loan',
-};
+import { formatBillingAmount, formatKindlyPayForMonth, formatBillingCycleDateRange } from '../utils/billingPaymentUtils';
+import { getBillingAppLabel } from '../utils/billingAppLabels';
 
 /**
  * Blocks app content when suspended with dues, or unpaid while active.
@@ -66,7 +60,7 @@ const BillingAccessGate = ({ children }) => {
         return children;
     }
 
-    const appLabel = APP_LABELS[appCode] || appCode;
+    const appLabel = getBillingAppLabel(appCode);
 
     const handleResume = async () => {
         setResumeError(null);
@@ -114,7 +108,9 @@ const BillingAccessGate = ({ children }) => {
                         </h2>
                         <p className="mt-2 text-sm text-white/80">
                             {needsPaywall
-                                ? 'Pay outstanding billing cycles to reopen this app.'
+                                ? (outstandingCycles.length === 1
+                                    ? `${formatKindlyPayForMonth(outstandingCycles[0])} to reopen this app.`
+                                    : 'Kindly pay the pending months to reopen this app.')
                                 : 'Customer service stopped automatic billing. You can resume since there are no pending dues.'}
                         </p>
                     </div>
@@ -136,10 +132,10 @@ const BillingAccessGate = ({ children }) => {
                                         >
                                             <div>
                                                 <p className="text-sm font-semibold text-gray-900">
-                                                    Cycle {cycle.cycle_number}
+                                                    {formatKindlyPayForMonth(cycle)}
                                                 </p>
-                                                <p className="text-xs text-gray-500 capitalize">
-                                                    {cycle.status}
+                                                <p className="text-xs text-gray-500">
+                                                    {formatBillingCycleDateRange(cycle) || (cycle.status ? String(cycle.status) : '')}
                                                 </p>
                                             </div>
                                             <div className="flex items-center gap-3">
@@ -201,7 +197,7 @@ const BillingAccessGate = ({ children }) => {
                 onConfirm={handlePay}
                 amount={payingCycle?.amount}
                 isSubmitting={isSubmitting}
-                title={`Pay Cycle ${payingCycle?.cycle_number || ''}`}
+                title={payingCycle ? formatKindlyPayForMonth(payingCycle) : 'Pay'}
             />
 
             {/* Keep children mounted but inaccessible behind gate */}

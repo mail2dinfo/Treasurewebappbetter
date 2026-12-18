@@ -6,8 +6,10 @@ import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../../context/user_context';
 import PrivateRoute from '../../pages/PrivateRoute';
 import MyTreasureBrand from '../MyTreasureBrand';
+import AndroidAppNavButton from '../AndroidAppNavButton';
 import RmPhotoGallery from './RmPhotoGallery';
 import TenantAgreementDetail from './TenantAgreementDetail';
+import Loading from '../Loading';
 
 const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
@@ -138,7 +140,7 @@ const TenantHome = () => {
   }, [token]);
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading…</div>;
+    return <Loading fullscreen />;
   }
 
   return (
@@ -241,6 +243,7 @@ const RentalManagementCustomerLayout = () => {
             >
               Financial hub
             </button>
+            <AndroidAppNavButton className="text-sm text-red-100 hover:text-white flex items-center gap-1" iconClassName="w-4 h-4" />
             <button
               type="button"
               className="text-sm text-red-100 hover:text-white"
