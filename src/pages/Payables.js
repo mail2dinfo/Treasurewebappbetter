@@ -12,6 +12,7 @@ import {
 import { FaWhatsapp } from 'react-icons/fa';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import Loading from '../components/Loading';
+import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -305,7 +306,7 @@ const Payables = () => {
 
     return (
       <tr className="bg-gray-100 border-t-2 border-custom-red">
-        <td colSpan={6} className="px-4 py-4 text-sm font-semibold text-gray-900">
+        <td colSpan={7} className="px-4 py-4 text-sm font-semibold text-gray-900">
           Summary — {items.length} {items.length === 1 ? 'record' : 'records'}
         </td>
         <td className="px-4 py-4 text-sm font-bold text-blue-700">{formatCurrency(totals.totalDue)}</td>
@@ -497,6 +498,7 @@ const Payables = () => {
             </div>
             <p className="text-gray-800 font-semibold">{group_name}</p>
             <p className="text-gray-600 text-sm">Auction: {formatDate(auct_date)}</p>
+            <p className="text-gray-600 text-sm">Due no.: {formatReceivableDueNo(person)}</p>
           </div>
 
           {payment_for && (
@@ -575,6 +577,7 @@ const Payables = () => {
         <div className="grid grid-cols-1 gap-2 mb-3 text-sm text-gray-700">
           <div><span className="font-medium">Group:</span> {person.group_name}</div>
           <div><span className="font-medium">Auction:</span> {formatDate(person.auct_date)}</div>
+          <div><span className="font-medium">Due no.:</span> {formatReceivableDueNo(person)}</div>
           <div><span className="font-medium">Area:</span> {person.aob || person.area || 'N/A'}</div>
           {person.payment_for && (
             <div><span className="font-medium">Purpose:</span> {person.payment_for}</div>
@@ -643,6 +646,7 @@ const Payables = () => {
                 <th className="px-4 py-3 text-left text-sm font-semibold">Subscriber</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Group</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Auction</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold">Due no.</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Area</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Purpose</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold">Total</th>
@@ -669,6 +673,7 @@ const Payables = () => {
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.group_name}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{formatDate(person.auct_date)}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{formatReceivableDueNo(person)}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.aob || person.area || 'N/A'}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.payment_for || 'N/A'}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-blue-700">{formatCurrency(person.pytotal || 0)}</td>
@@ -704,7 +709,7 @@ const Payables = () => {
                     </tr>
                     {isExpanded && paymentsList.length > 0 && (
                       <tr className="bg-gray-50 border-b border-gray-100">
-                        <td colSpan={11} className="px-4 py-3">
+                        <td colSpan={12} className="px-4 py-3">
                           {renderPaymentsTable(person)}
                         </td>
                       </tr>
