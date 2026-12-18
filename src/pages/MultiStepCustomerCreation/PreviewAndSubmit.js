@@ -56,6 +56,8 @@ const PreviewAndSubmit = () => {
 
         },
         phone: contactDetails.phone,
+        regionName: contactDetails.regionName,
+        aobId: contactDetails.aobId,
         address: {
             streetName: addressDetails.streetName,
             villageName: addressDetails.villageName,
@@ -81,6 +83,7 @@ const PreviewAndSubmit = () => {
         },
         sourceSystem: "WEB",
         referredBy: user?.results?.userId,
+        aobId: contactDetails.aobId || null,
     };
 
     const showAlert = (show = false, type = '', msg = '') => {
@@ -146,6 +149,10 @@ const PreviewAndSubmit = () => {
                         setPassword(responseData.results.randomPassword);
                     }
 
+                    if (contactDetails.aobId) {
+                        await saveSubscriberRegion(responseData?.results?.subscriberUserId);
+                    }
+
                     stepDetails.setStep(stepDetails.step + 1); // Move to next step only on success
                 }
                 // Move to next step
@@ -170,6 +177,46 @@ const PreviewAndSubmit = () => {
         }
     };
 
+
+    const saveSubscriberRegion = async (subscriberIdFromApi) => {
+        try {
+            let subscriberId = subscriberIdFromApi;
+            if (!subscriberId) {
+                const listResponse = await fetch(`${API_BASE_URL}/subscribers/all`, {
+                    method: 'GET',
+                    headers: {
+                        Authorization: `Bearer ${user.results.token}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                const listData = await listResponse.json();
+                const digits = String(contactDetails.phone || '').replace(/\D/g, '');
+                const match = (listData?.results || []).find((row) => {
+                    const rowDigits = String(row.phone || '').replace(/\D/g, '');
+                    return digits && rowDigits === digits;
+                });
+                subscriberId = match?.id;
+            }
+            if (!subscriberId) return;
+
+            const membership = user?.results?.userAccounts?.[0];
+            await fetch(`${API_BASE_URL}/addSubscriberArea`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${user.results.token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    membershipId: membership?.membershipId || membership?.parent_membership_id,
+                    subscriberId,
+                    aobId: contactDetails.aobId,
+                    sourceSystem: 'WEB',
+                }),
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    };
 
     // ✅ Function to generate unique key for local storage
     const generateUniqueKey = () => {
@@ -203,6 +250,7 @@ const PreviewAndSubmit = () => {
                 <li><span>PAN:</span> {customerData.finance.pan}</li>
                 <li><span>Aadhar:</span> {customerData.finance.aadhar}</li>
                 <li><span>Phone:</span> {customerData.phone}</li>
+                <li><span>Region:</span> {customerData.regionName || '—'}</li>
                 <li>
 
                     <span>Bank Details:</span> {`${customerData.bank.bankName}, ${customerData.bank.branchName}, ${customerData.bank.bankIfsc}, ${customerData.bank.bankAccnum}`}

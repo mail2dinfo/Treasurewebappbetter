@@ -77,6 +77,7 @@ const AuctionWinnerReceiptPdf = ({ winnerData = {}, companyData = {} }) => {
     winnerName = '',
     prizeMoney = '',
     paymentMode = '',
+    paymentDate = '',
     auctionDate = '',
   } = winnerData;
 
@@ -128,7 +129,11 @@ const AuctionWinnerReceiptPdf = ({ winnerData = {}, companyData = {} }) => {
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Payment Mode:</Text>
-            <Text style={styles.value}>{paymentMode || '☐ Online   ☐ Cash'}</Text>
+            <Text style={styles.value}>{paymentMode || '—'}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Payment Date:</Text>
+            <Text style={styles.value}>{paymentDate || '—'}</Text>
           </View>
         </View>
 

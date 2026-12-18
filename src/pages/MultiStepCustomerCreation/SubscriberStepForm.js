@@ -40,6 +40,8 @@ const SubscriberStepForm = () => {
     const [taluk, setTaluk] = useState("");
     const [district, setDistrict] = useState("");
     const [phone, setPhone] = useState("");
+    const [aobId, setAobId] = useState("");
+    const [regionName, setRegionName] = useState("");
     // Location Details
     const [latitude, setLatitude] = useState("");
     const [longitude, setLongitude] = useState("");
@@ -117,8 +119,12 @@ const SubscriberStepForm = () => {
     // Memoize contact details context
     const contactDetails = useMemo(() => ({
         phone,
-        setPhone
-    }), [phone]);
+        setPhone,
+        aobId,
+        setAobId,
+        regionName,
+        setRegionName,
+    }), [phone, aobId, regionName]);
 
     // Memoize address details context (THIS is what changes when map updates!)
     const addressDetails = useMemo(() => ({
