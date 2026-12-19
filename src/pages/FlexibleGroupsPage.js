@@ -70,10 +70,12 @@ const payableSubscriberLabel = (s) => {
   return `${name} · ${ticket} · ${pct}%`;
 };
 
-const DueProcessedModal = ({ open, month, tenure, onClose }) => {
+const DueProcessedModal = ({ open, month, tenure, paidSubscriberIds = [], onClose }) => {
   if (!open || !month) return null;
   const subscribers = month.subscribers || [];
   const tenureNum = Number(tenure) || 0;
+  const dueTotal = subscribers.reduce((sum, s) => sum + (Number(s.due_amount) || 0), 0);
+  const paidIds = new Set((paidSubscriberIds || []).map((id) => String(id)));
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -88,6 +90,10 @@ const DueProcessedModal = ({ open, month, tenure, onClose }) => {
           </button>
         </div>
         <div className="p-6">
+          <p className="text-xs text-green-800 flex items-center gap-2 mb-3">
+            <span className="inline-block w-3 h-3 rounded-sm bg-green-200 border border-green-400" />
+            Green background: subscriber already received the prize payment.
+          </p>
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-sm">
               <thead className="bg-red-50 text-red-800">
@@ -99,7 +105,10 @@ const DueProcessedModal = ({ open, month, tenure, onClose }) => {
               </thead>
               <tbody>
                 {subscribers.map((s) => (
-                  <tr key={s.receivable_id} className="border-t">
+                  <tr
+                    key={s.receivable_id}
+                    className={`border-t ${paidIds.has(String(s.group_subscriber_id)) ? 'bg-green-100' : ''}`}
+                  >
                     <td className="px-3 py-2 font-semibold">{s.name}</td>
                     <td className="px-3 py-2">
                       {s.due_number}{tenureNum ? ` out of ${tenureNum}` : ''}
@@ -115,6 +124,18 @@ const DueProcessedModal = ({ open, month, tenure, onClose }) => {
                   </tr>
                 )}
               </tbody>
+              {subscribers.length > 0 && (
+                <tfoot>
+                  <tr className="border-t-2 border-red-100 bg-red-50">
+                    <td colSpan={2} className="px-3 py-2.5 text-right font-semibold text-gray-800">
+                      Total amount
+                    </td>
+                    <td className="px-3 py-2.5 font-bold text-red-700">
+                      {formatMoney(dueTotal)}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           <button
@@ -520,6 +541,11 @@ const AddDuesModal = ({
 
   const emiNum = Number(emiValue);
   const scheduleDue = scheduleDueNumber(preview?.receivables || []);
+  const paidSubscriberIds = new Set(
+    (preview?.payables || [])
+      .filter((payable) => Number(payable.paid_amount) > 0)
+      .map((payable) => String(payable.group_subscriber_id))
+  );
   const rows = (preview?.receivables || []).map((row) => {
     const key = String(row.group_subscriber_id);
     const delayed = isDelayedJoiner(row, scheduleDue);
@@ -529,6 +555,7 @@ const AddDuesModal = ({
     return {
       ...row,
       delayed,
+      prizePaid: Boolean(row.prize_paid) || paidSubscriberIds.has(key),
       emi: hasAmount ? parsed : null,
       emiRaw: raw ?? '',
     };
@@ -696,6 +723,10 @@ const AddDuesModal = ({
                     Ticked subscribers are billed now. Unticked subscribers keep their pending dues.
                     Selected {selectedRows.length} of {rows.length}.
                   </p>
+                  <p className="text-xs text-green-800 flex items-center gap-2">
+                    <span className="inline-block w-3 h-3 rounded-sm bg-green-200 border border-green-400" />
+                    Green background: subscriber already received the prize payment.
+                  </p>
                   <div className="overflow-x-auto border border-gray-200 rounded-lg">
                     <table className="w-full text-sm">
                       <thead className="bg-red-50 text-red-800">
@@ -717,7 +748,10 @@ const AddDuesModal = ({
                       </thead>
                       <tbody>
                         {rows.map((row) => (
-                          <tr key={row.group_subscriber_id} className={`border-t ${selectedSet.has(String(row.group_subscriber_id)) ? '' : 'opacity-50'}`}>
+                          <tr
+                            key={row.group_subscriber_id}
+                            className={`border-t ${row.prizePaid ? 'bg-green-100' : ''} ${selectedSet.has(String(row.group_subscriber_id)) ? '' : 'opacity-50'}`}
+                          >
                             <td className="px-3 py-2">
                               <input
                                 type="checkbox"
@@ -762,6 +796,18 @@ const AddDuesModal = ({
                           </tr>
                         )}
                       </tbody>
+                      {rows.length > 0 && (
+                        <tfoot>
+                          <tr className="border-t-2 border-red-100 bg-red-50">
+                            <td colSpan={5} className="px-3 py-2.5 text-right font-semibold text-gray-800">
+                              Total amount
+                            </td>
+                            <td className="px-3 py-2.5 font-bold text-red-700">
+                              {formatMoney(dueTotal)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
                     </table>
                   </div>
                 </>
@@ -1275,6 +1321,10 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
         open={!!selectedDueMonth}
         month={selectedDueMonth}
         tenure={dueStatus?.tenure || results.totalTenture}
+        paidSubscriberIds={(dueStatus?.payables || [])
+          .filter((p) => Number(p.paid_amount) > 0)
+          .map((p) => p.group_subscriber_id)
+          .filter(Boolean)}
         onClose={() => setSelectedDueMonth(null)}
       />
       <DeleteFlexibleAccountModal

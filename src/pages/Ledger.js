@@ -12,6 +12,7 @@ import { useLedgerAccountContext } from "../context/ledgerAccount_context";
 import { useLedgerEntryContext } from "../context/ledgerEntry_context";
 import { useLedgerCategoryContext } from "../context/ledgerCategory_context";
 import { useUserContext } from "../context/user_context";
+import { useGroupsDetailsContext } from "../context/groups_context";
 
 const formatMoney = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -21,6 +22,8 @@ const LedgerPage = () => {
   const { ledgerEntries, fetchLedgerEntries, setPage, totalCount } = useLedgerEntryContext();
   const { categories } = useLedgerCategoryContext();
   const { user } = useUserContext();
+  const groupsContext = useGroupsDetailsContext();
+  const groups = groupsContext?.state?.groups || [];
 
   const accounts = Array.isArray(ledgerAccounts) ? ledgerAccounts : [];
   const [selectedAccount, setSelectedAccount] = useState(null);
@@ -35,7 +38,13 @@ const LedgerPage = () => {
     endDate: "",
     category: "",
     entryType: "",
+    groupName: "",
   });
+
+  useEffect(() => {
+    groupsContext?.fetchAllGroups?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (Array.isArray(ledgerEntries)) {
@@ -261,6 +270,7 @@ const LedgerPage = () => {
               filters={filters}
               setFilters={setFilters}
               categories={categories}
+              groups={groups}
             />
           </div>
           <div className="ledger-panel-body">

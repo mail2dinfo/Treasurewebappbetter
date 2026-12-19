@@ -77,8 +77,13 @@
   background: #f9fafb;
 }
 
-.filter-item-category {
+.filter-item-category,
+.filter-item-group {
   position: relative;
+}
+
+.filter-item-group {
+  max-width: 260px;
 }
 
 .filter-category-hint {

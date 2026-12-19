@@ -98,6 +98,8 @@ export const LedgerEntryProvider = ({ children }) => {
         ...(nextFilters.startDate ? { startDate: nextFilters.startDate } : {}),
         ...(nextFilters.endDate ? { endDate: nextFilters.endDate } : {}),
         ...(nextFilters.category ? { category: nextFilters.category } : {}),
+        ...(nextFilters.groupName ? { groupName: nextFilters.groupName } : {}),
+        ...(!nextFilters.category && nextFilters.groupName ? { category: nextFilters.groupName } : {}),
         ...(nextFilters.entryType ? { entryType: nextFilters.entryType } : {}),
       });
 

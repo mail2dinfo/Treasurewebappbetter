@@ -3,10 +3,20 @@ import "../style/FilterBar.css";
 
 const OTHERS_VALUE = "__others__";
 
-const FilterBar = ({ filters, setFilters, categories = [] }) => {
+const FilterBar = ({ filters, setFilters, categories = [], groups = null }) => {
   const [showOthersPopup, setShowOthersPopup] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [groupText, setGroupText] = useState(filters.groupName || "");
   const searchInputRef = useRef(null);
+  const groupTimerRef = useRef(null);
+
+  const groupNames = useMemo(() => {
+    const names = (groups || [])
+      .map((item) => (typeof item === "string" ? item : item?.group_name || item?.groupName || ""))
+      .map((name) => String(name).trim())
+      .filter(Boolean);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  }, [groups]);
 
   const namedCategories = useMemo(
     () =>
@@ -27,6 +37,14 @@ const FilterBar = ({ filters, setFilters, categories = [] }) => {
     }
   }, [showOthersPopup]);
 
+  useEffect(() => {
+    setGroupText(filters.groupName || "");
+  }, [filters.groupName]);
+
+  useEffect(() => () => {
+    if (groupTimerRef.current) clearTimeout(groupTimerRef.current);
+  }, []);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === "category" && value === OTHERS_VALUE) {
@@ -45,14 +63,33 @@ const FilterBar = ({ filters, setFilters, categories = [] }) => {
     setShowOthersPopup(false);
   };
 
+  const applyGroupName = (value) => {
+    const next = String(value || "").trim();
+    setFilters((prev) => ({ ...prev, groupName: next }));
+  };
+
+  const handleGroupChange = (value) => {
+    setGroupText(value);
+    if (groupTimerRef.current) clearTimeout(groupTimerRef.current);
+    const exact = groupNames.find((name) => name.toLowerCase() === String(value).trim().toLowerCase());
+    if (exact || !String(value).trim()) {
+      applyGroupName(exact || "");
+      return;
+    }
+    groupTimerRef.current = setTimeout(() => applyGroupName(value), 400);
+  };
+
   const clearFilters = () => {
     setShowOthersPopup(false);
     setSearchText("");
+    setGroupText("");
+    if (groupTimerRef.current) clearTimeout(groupTimerRef.current);
     setFilters({
       startDate: "",
       endDate: "",
       category: "",
       entryType: "",
+      groupName: "",
     });
   };
 
@@ -79,6 +116,34 @@ const FilterBar = ({ filters, setFilters, categories = [] }) => {
           onChange={handleChange}
         />
       </div>
+
+      {Array.isArray(groups) ? (
+        <div className="filter-item filter-item-group">
+          <label htmlFor="groupName">Group</label>
+          <input
+            id="groupName"
+            name="groupName"
+            type="text"
+            list="ledger-group-options"
+            value={groupText}
+            placeholder="Choose or type group"
+            onChange={(e) => handleGroupChange(e.target.value)}
+            onBlur={() => applyGroupName(groupText)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (groupTimerRef.current) clearTimeout(groupTimerRef.current);
+                applyGroupName(groupText);
+              }
+            }}
+          />
+          <datalist id="ledger-group-options">
+            {groupNames.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </div>
+      ) : null}
 
       <div className="filter-item filter-item-category">
         <label htmlFor="category">Category</label>
