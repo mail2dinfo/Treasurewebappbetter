@@ -5,6 +5,9 @@ import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiC
 import { FaWhatsapp } from 'react-icons/fa';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import ReceivablePayementModal from '../components/ReceivablePayementModal';
+// BULK-RECEIVABLE-PAYMENT START — rollback: remove this import
+import ReceivableBulkPaymentModal from '../components/ReceivableBulkPaymentModal';
+// BULK-RECEIVABLE-PAYMENT END
 import { useAobContext } from '../context/aob_context';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import { useUserContext } from '../context/user_context';
@@ -23,6 +26,9 @@ const Receivable = () => {
   const { user } = useUserContext();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedReceivable, setSelectedReceivable] = useState(null);
+  // BULK-RECEIVABLE-PAYMENT START — rollback: remove this state
+  const [bulkPaymentOpen, setBulkPaymentOpen] = useState(false);
+  // BULK-RECEIVABLE-PAYMENT END
   const [alertReceivable, setAlertReceivable] = useState(null);
   const [alertPreview, setAlertPreview] = useState(null);
   const { aobs, fetchAobs } = useAobContext();
@@ -1001,6 +1007,18 @@ const Receivable = () => {
                     <FiRefreshCw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
                     <span className="hidden sm:inline">Refresh</span>
                   </button>
+                  {/* BULK-RECEIVABLE-PAYMENT START — rollback: remove this button */}
+                  {canPayReceivable && (
+                    <button
+                      type="button"
+                      onClick={() => setBulkPaymentOpen(true)}
+                      className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-white text-custom-red rounded-lg hover:bg-red-50 transition-colors font-semibold"
+                    >
+                      <FiDollarSign className="w-5 h-5" />
+                      <span className="hidden sm:inline">Bulk Payment</span>
+                    </button>
+                  )}
+                  {/* BULK-RECEIVABLE-PAYMENT END */}
                   {filteredReceivables.length > 0 && (
                     <PDFDownloadLink
                       document={
@@ -1210,6 +1228,17 @@ const Receivable = () => {
           fetchReceivables={fetchReceivables}
         />
       )}
+
+      {/* BULK-RECEIVABLE-PAYMENT START — rollback: remove this modal */}
+      {bulkPaymentOpen && (
+        <ReceivableBulkPaymentModal
+          isOpen={bulkPaymentOpen}
+          onClose={() => setBulkPaymentOpen(false)}
+          receivables={receivables}
+          fetchReceivables={fetchReceivables}
+        />
+      )}
+      {/* BULK-RECEIVABLE-PAYMENT END */}
 
       {alertReceivable && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
