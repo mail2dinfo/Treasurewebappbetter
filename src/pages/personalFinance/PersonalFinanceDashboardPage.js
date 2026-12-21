@@ -222,6 +222,10 @@ const PersonalFinanceDashboardPage = () => {
     const [exporting, setExporting] = useState(false);
     const [monthlyBalances, setMonthlyBalances] = useState([]);
     const [entriesPage, setEntriesPage] = useState(1);
+    const [entryTypeFilter, setEntryTypeFilter] = useState('');
+    const [entryCategoryFilter, setEntryCategoryFilter] = useState('');
+    const [entryAccountFilter, setEntryAccountFilter] = useState('');
+    const [entryDateFilter, setEntryDateFilter] = useState('');
 
     const authHeaders = useMemo(() => ({
         Authorization: `Bearer ${token}`,
@@ -333,7 +337,19 @@ const PersonalFinanceDashboardPage = () => {
 
     useEffect(() => {
         setEntriesPage(1);
-    }, [period]);
+    }, [period, entryTypeFilter, entryCategoryFilter, entryAccountFilter, entryDateFilter]);
+
+    useEffect(() => {
+        if (!entryCategoryFilter) return;
+        const list = entryTypeFilter === 'INCOME'
+            ? incomeCats
+            : entryTypeFilter === 'EXPENSE'
+                ? expenseCats
+                : [...incomeCats, ...expenseCats];
+        if (!list.some((c) => String(c.id) === String(entryCategoryFilter))) {
+            setEntryCategoryFilter('');
+        }
+    }, [entryTypeFilter, entryCategoryFilter, incomeCats, expenseCats]);
 
     useEffect(() => {
         ensureLookups();
@@ -653,14 +669,60 @@ const PersonalFinanceDashboardPage = () => {
 
     const totals = summary?.totals || { income: 0, expense: 0, net: 0 };
     const entries = summary?.entries || summary?.recent || [];
-    const entriesTotalPages = Math.max(1, Math.ceil(entries.length / ENTRIES_PAGE_SIZE));
+    const entryCategoryOptions = useMemo(() => {
+        if (entryTypeFilter === 'INCOME') return incomeCats;
+        if (entryTypeFilter === 'EXPENSE') return expenseCats;
+        return [...incomeCats, ...expenseCats];
+    }, [entryTypeFilter, incomeCats, expenseCats]);
+    const hasEntryFilters = Boolean(
+        entryTypeFilter || entryCategoryFilter || entryAccountFilter || entryDateFilter
+    );
+    const filteredEntries = useMemo(() => {
+        return entries.filter((txn) => {
+            if (entryTypeFilter && String(txn.txn_type || '').toUpperCase() !== entryTypeFilter) {
+                return false;
+            }
+            if (entryCategoryFilter) {
+                const categoryId = String(txn.category_id || txn.category?.id || '');
+                if (categoryId !== String(entryCategoryFilter)) return false;
+            }
+            if (entryAccountFilter) {
+                const accountIdValue = String(txn.account_id || txn.account?.id || '');
+                if (accountIdValue !== String(entryAccountFilter)) return false;
+            }
+            if (entryDateFilter) {
+                const txnDateValue = String(txn.txn_date || '').slice(0, 10);
+                if (txnDateValue !== entryDateFilter) return false;
+            }
+            return true;
+        });
+    }, [entries, entryTypeFilter, entryCategoryFilter, entryAccountFilter, entryDateFilter]);
+    const entriesTotalPages = Math.max(1, Math.ceil(filteredEntries.length / ENTRIES_PAGE_SIZE));
     const safeEntriesPage = Math.min(entriesPage, entriesTotalPages);
     const pagedEntries = useMemo(() => {
         const start = (safeEntriesPage - 1) * ENTRIES_PAGE_SIZE;
-        return entries.slice(start, start + ENTRIES_PAGE_SIZE);
-    }, [entries, safeEntriesPage]);
-    const entriesFrom = entries.length === 0 ? 0 : (safeEntriesPage - 1) * ENTRIES_PAGE_SIZE + 1;
-    const entriesTo = Math.min(safeEntriesPage * ENTRIES_PAGE_SIZE, entries.length);
+        return filteredEntries.slice(start, start + ENTRIES_PAGE_SIZE);
+    }, [filteredEntries, safeEntriesPage]);
+    const entriesFrom = filteredEntries.length === 0 ? 0 : (safeEntriesPage - 1) * ENTRIES_PAGE_SIZE + 1;
+    const entriesTo = Math.min(safeEntriesPage * ENTRIES_PAGE_SIZE, filteredEntries.length);
+    const filteredEntryTotals = useMemo(() => {
+        return filteredEntries.reduce(
+            (acc, txn) => {
+                const amount = Number(txn.amount) || 0;
+                if (String(txn.txn_type || '').toUpperCase() === 'INCOME') acc.income += amount;
+                else acc.expense += amount;
+                return acc;
+            },
+            { income: 0, expense: 0 }
+        );
+    }, [filteredEntries]);
+    const filteredEntryNet = Math.round((filteredEntryTotals.income - filteredEntryTotals.expense) * 100) / 100;
+    const clearEntryFilters = () => {
+        setEntryTypeFilter('');
+        setEntryCategoryFilter('');
+        setEntryAccountFilter('');
+        setEntryDateFilter('');
+    };
     const byAccount = (summary?.by_account || [])
         .filter((a) => Number(a.expense) > 0)
         .sort((a, b) => Number(b.expense) - Number(a.expense));
@@ -1068,7 +1130,7 @@ const PersonalFinanceDashboardPage = () => {
                                     <h3 className="text-sm font-semibold text-gray-900 shrink-0">
                                         All Entries
                                         <span className="ml-2 text-xs font-normal text-gray-500">
-                                            ({entries.length})
+                                            ({hasEntryFilters ? `${filteredEntries.length} of ${entries.length}` : entries.length})
                                         </span>
                                     </h3>
                                     <div className="flex flex-wrap items-center gap-2">
@@ -1109,10 +1171,76 @@ const PersonalFinanceDashboardPage = () => {
                                     </div>
                                 </div>
 
+                                <div className="grid grid-cols-2 xl:grid-cols-5 gap-2 px-3 py-2 border-b border-gray-200 bg-white">
+                                    <label className="flex flex-col gap-1 text-[11px] font-medium text-gray-600">
+                                        Type
+                                        <select
+                                            value={entryTypeFilter}
+                                            onChange={(e) => setEntryTypeFilter(e.target.value)}
+                                            className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-800"
+                                        >
+                                            <option value="">All types</option>
+                                            <option value="INCOME">Income</option>
+                                            <option value="EXPENSE">Expense</option>
+                                        </select>
+                                    </label>
+                                    <label className="flex flex-col gap-1 text-[11px] font-medium text-gray-600">
+                                        Category
+                                        <select
+                                            value={entryCategoryFilter}
+                                            onChange={(e) => setEntryCategoryFilter(e.target.value)}
+                                            className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-800"
+                                        >
+                                            <option value="">All categories</option>
+                                            {entryCategoryOptions.map((category) => (
+                                                <option key={category.id} value={category.id}>
+                                                    {category.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label className="flex flex-col gap-1 text-[11px] font-medium text-gray-600">
+                                        Account
+                                        <select
+                                            value={entryAccountFilter}
+                                            onChange={(e) => setEntryAccountFilter(e.target.value)}
+                                            className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-800"
+                                        >
+                                            <option value="">All accounts</option>
+                                            {accounts.map((account) => (
+                                                <option key={account.id} value={account.id}>
+                                                    {account.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label className="flex flex-col gap-1 text-[11px] font-medium text-gray-600">
+                                        Date
+                                        <input
+                                            type="date"
+                                            value={entryDateFilter}
+                                            onChange={(e) => setEntryDateFilter(e.target.value)}
+                                            className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-800"
+                                        />
+                                    </label>
+                                    <div className="flex items-end">
+                                        <button
+                                            type="button"
+                                            onClick={clearEntryFilters}
+                                            disabled={!hasEntryFilters}
+                                            className="h-8 w-full rounded-md border border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40"
+                                        >
+                                            Clear filters
+                                        </button>
+                                    </div>
+                                </div>
+
                                 {loading ? (
                                     <div className="py-6 text-center text-sm text-gray-500">Loading...</div>
                                 ) : entries.length === 0 ? (
                                     <div className="py-6 text-center text-sm text-gray-500">No entries for this period</div>
+                                ) : filteredEntries.length === 0 ? (
+                                    <div className="py-6 text-center text-sm text-gray-500">No entries match these filters</div>
                                 ) : (
                                     <>
                                     <div className="overflow-x-auto">
@@ -1191,11 +1319,44 @@ const PersonalFinanceDashboardPage = () => {
                                                     </tr>
                                                 ))}
                                             </tbody>
+                                            <tfoot>
+                                                <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
+                                                    <td className="px-2 py-2" colSpan={5}>
+                                                        Total
+                                                        <span className="ml-2 text-[11px] font-medium text-gray-500">
+                                                            ({filteredEntries.length})
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
+                                                        <div className="inline-flex items-center justify-end gap-3">
+                                                            {filteredEntryTotals.income > 0 && (
+                                                                <span className="text-green-700">
+                                                                    +{formatMoneyExact(filteredEntryTotals.income)}
+                                                                </span>
+                                                            )}
+                                                            {filteredEntryTotals.expense > 0 && (
+                                                                <span className="text-red-700">
+                                                                    −{formatMoneyExact(filteredEntryTotals.expense)}
+                                                                </span>
+                                                            )}
+                                                            {filteredEntryTotals.income === 0 && filteredEntryTotals.expense === 0 && (
+                                                                <span>{formatMoneyExact(0)}</span>
+                                                            )}
+                                                            {(filteredEntryTotals.income > 0 && filteredEntryTotals.expense > 0) && (
+                                                                <span className={`text-[11px] font-semibold ${filteredEntryNet >= 0 ? 'text-green-800' : 'text-red-800'}`}>
+                                                                    Net {formatMoneyExact(filteredEntryNet)}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-2 py-2" colSpan={2} />
+                                                </tr>
+                                            </tfoot>
                                         </table>
                                     </div>
                                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-gray-200 bg-gray-50">
                                         <p className="text-xs text-gray-500">
-                                            Showing {entriesFrom}–{entriesTo} of {entries.length}
+                                            Showing {entriesFrom}–{entriesTo} of {filteredEntries.length}
                                         </p>
                                         <div className="flex items-center gap-2">
                                             <button
