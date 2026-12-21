@@ -10,7 +10,7 @@ const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString(undefined, options);
 };
 
-const GroupAccountWiseDataList = ({ items }) => {
+const GroupAccountWiseDataList = ({ items, groupName = '' }) => {
     const { user } = useUserContext();
     const [pdfData, setPdfData] = useState(null);
     const [previewImageUrl] = useState('');
@@ -62,6 +62,7 @@ const GroupAccountWiseDataList = ({ items }) => {
                             companyName={companyName}
                             companyData={userCompany}
                             base64Logo={previewImageUrl}
+                            groupName={groupName}
                         />
                     }
                     fileName={generateFileName()}
@@ -93,6 +94,15 @@ const GroupAccountWiseDataList = ({ items }) => {
         </div>
     );
 
+    const sumField = (field) =>
+        (items || []).reduce((sum, item) => sum + (Number(item?.[field]) || 0), 0);
+
+    const auctionTotals = {
+        total: sumField('total_supposed_to_pay'),
+        paid: sumField('total_paid_amount'),
+        due: sumField('total_outstanding_balance'),
+    };
+
     // Table Component - Exact GroupAccountList pattern
     const renderAuctionWiseTable = () => (
         <div className="w-full min-w-0 overflow-hidden">
@@ -111,7 +121,7 @@ const GroupAccountWiseDataList = ({ items }) => {
                 {items?.map((item, index) => (
                     <div
                         key={index}
-                        className="grid items-center gap-2 px-3 py-3 text-sm border-b border-gray-100 last:border-b-0 hover:bg-gray-50"
+                        className="grid items-center gap-2 px-3 py-3 text-sm border-b border-gray-100 hover:bg-gray-50"
                         style={{ gridTemplateColumns: 'minmax(0, 1.3fr) repeat(3, minmax(0, 1fr))' }}
                     >
                         <div className="min-w-0 text-gray-700 font-medium truncate">
@@ -128,6 +138,21 @@ const GroupAccountWiseDataList = ({ items }) => {
                         </div>
                     </div>
                 ))}
+                <div
+                    className="grid items-center gap-2 px-3 py-3 text-sm bg-gray-50 font-semibold"
+                    style={{ gridTemplateColumns: 'minmax(0, 1.3fr) repeat(3, minmax(0, 1fr))' }}
+                >
+                    <div className="min-w-0 text-gray-900">Total</div>
+                    <div className="text-right font-bold text-custom-red tabular-nums whitespace-nowrap">
+                        ₹{auctionTotals.total}
+                    </div>
+                    <div className="text-right font-medium text-green-600 tabular-nums whitespace-nowrap">
+                        ₹{auctionTotals.paid}
+                    </div>
+                    <div className={`text-right font-medium tabular-nums whitespace-nowrap ${auctionTotals.due > 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                        ₹{auctionTotals.due}
+                    </div>
+                </div>
             </div>
         </div>
     );

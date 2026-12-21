@@ -11,6 +11,7 @@ const CustomerDue = () => {
     const { groupId } = useParams();
     const { user, isLoading, setIsLoading } = useUserContext();
     const [data, setData] = useState([]);
+    const [groupName, setGroupName] = useState('');
 
     const [GroupWiseOverallDuedata, setGroupWiseOverallDue] = useState({
         group_id: "",
@@ -57,6 +58,22 @@ const CustomerDue = () => {
 
                 if (groupAccountWiseResult) {
                     setData(fetchedData);
+                }
+
+                try {
+                    const groupResponse = await fetch(`${API_BASE_URL}/users/groups/${groupId}`, {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${user?.results?.token}`,
+                            'Content-Type': 'application/json',
+                        },
+                    });
+                    if (groupResponse.ok) {
+                        const groupData = await groupResponse.json();
+                        setGroupName(groupData?.results?.groupName || groupData?.groupName || '');
+                    }
+                } catch (groupError) {
+                    console.error('Error fetching group name:', groupError);
                 }
 
             } catch (error) {
@@ -109,7 +126,7 @@ const CustomerDue = () => {
                 {/* Content Sections */}
                 <div className="space-y-8">
                     <GroupWiseOverallDue GroupWiseOverallDuedata={GroupWiseOverallDuedata} />
-                    <GroupAccountWiseOverallDue data={data} />
+                    <GroupAccountWiseOverallDue data={data} groupName={groupName} />
                 </div>
             </div>
         </div>

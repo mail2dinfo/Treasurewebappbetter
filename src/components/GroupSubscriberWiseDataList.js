@@ -13,7 +13,7 @@ import { useGroupDetailsContext } from "../context/group_context";
 import Loading from './Loading';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 
-const GroupSubscriberWiseDataList = ({ items }) => {
+const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) => {
     const { groupId } = useParams();
     const { data } = useGroupDetailsContext();
     const [selectedSubscriber, setSelectedSubscriber] = useState(null);
@@ -21,6 +21,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
     const { user } = useUserContext();
     const [modalLoading, setModalLoading] = useState(false);
     const [pdfData, setPdfData] = useState(null);
+    const [listPdfData, setListPdfData] = useState(null);
 
     const [expandedRowIndex, setExpandedRowIndex] = useState(null); // ✅ new state
 
@@ -33,6 +34,14 @@ const GroupSubscriberWiseDataList = ({ items }) => {
         const month = (today.getMonth() + 1).toString().padStart(2, '0');
         const year = today.getFullYear();
         return `SubscriberGroupWise_Receivable_${year}-${month}-${date}.pdf`;
+    };
+
+    const generateListFileName = () => {
+        const today = new Date();
+        const date = today.getDate().toString().padStart(2, '0');
+        const month = (today.getMonth() + 1).toString().padStart(2, '0');
+        const year = today.getFullYear();
+        return `SubscriberWise_PaymentStatus_${year}-${month}-${date}.pdf`;
     };
 
     useEffect(() => {
@@ -86,6 +95,70 @@ const GroupSubscriberWiseDataList = ({ items }) => {
         setSubscriberData(null);
         setModalLoading(false);
     };
+
+    const handleGenerateSubscriberListPDF = () => {
+        const formattedData = (items || []).map((item) => ({
+            name: item.name || '',
+            total_supposed_to_pay: item.total_supposed_to_pay ?? 0,
+            total_paid_amount: item.total_paid_amount ?? 0,
+            total_outstanding_balance: item.total_outstanding_balance ?? 0,
+        }));
+        formattedData.push({
+            name: 'Total',
+            total_supposed_to_pay: subscriberTotals.total,
+            total_paid_amount: subscriberTotals.paid,
+            total_outstanding_balance: subscriberTotals.due,
+        });
+        setListPdfData(formattedData);
+    };
+
+    const DownloadButton = () => (
+        <div className="flex justify-end mb-4">
+            {listPdfData ? (
+                <PDFDownloadLink
+                    document={
+                        <Mypdf
+                            tableData={listPdfData}
+                            tableHeaders={[
+                                { title: 'Subscriber', value: 'name' },
+                                { title: 'Total', value: 'total_supposed_to_pay' },
+                                { title: 'Paid', value: 'total_paid_amount' },
+                                { title: 'Due', value: 'total_outstanding_balance' },
+                            ]}
+                            heading="Subscriber Wise Payment Status"
+                            companyData={userCompany}
+                            groupName={groupNameProp || (typeof groupName === 'string' ? groupName : '')}
+                        />
+                    }
+                    fileName={generateListFileName()}
+                >
+                    {({ loading }) =>
+                        loading ? (
+                            <div className="px-4 py-2 bg-gray-400 text-white text-sm rounded-md flex items-center gap-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                Loading document...
+                            </div>
+                        ) : (
+                            <button
+                                className="px-4 py-2 bg-custom-red text-white text-sm rounded-md hover:bg-red-700 transition-colors duration-200 flex items-center gap-2 shadow-md hover:shadow-lg"
+                                onClick={() => setTimeout(() => setListPdfData(null), 500)}
+                            >
+                                <FiDownload /> Download PDF
+                            </button>
+                        )
+                    }
+                </PDFDownloadLink>
+            ) : (
+                <button
+                    className="px-4 py-2 bg-custom-red text-white text-sm rounded-md hover:bg-red-700 transition-colors duration-200 flex items-center gap-2 shadow-md hover:shadow-lg"
+                    onClick={handleGenerateSubscriberListPDF}
+                    disabled={!items?.length}
+                >
+                    <FiDownload /> Generate PDF
+                </button>
+            )}
+        </div>
+    );
 
     const handleGeneratePDFforindividualsubscriber = () => {
         if (!subscriberData) return;
@@ -162,6 +235,15 @@ const GroupSubscriberWiseDataList = ({ items }) => {
         window.open(url, '_blank', 'noopener,noreferrer');
     };
 
+    const sumField = (field) =>
+        (items || []).reduce((sum, item) => sum + (Number(item?.[field]) || 0), 0);
+
+    const subscriberTotals = {
+        total: sumField('total_supposed_to_pay'),
+        paid: sumField('total_paid_amount'),
+        due: sumField('total_outstanding_balance'),
+    };
+
     // Table Component - Exact GroupAccountList pattern
     const renderSubscriberWiseTable = () => (
         <div className="w-full min-w-0 overflow-hidden">
@@ -181,7 +263,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                 {items?.map((item) => (
                     <div
                         key={item.subscriber_id}
-                        className="grid items-center gap-2 px-3 py-3 text-sm border-b border-gray-100 last:border-b-0 hover:bg-gray-50"
+                        className="grid items-center gap-2 px-3 py-3 text-sm border-b border-gray-100 hover:bg-gray-50"
                         style={{ gridTemplateColumns: 'minmax(0, 1.8fr) repeat(3, minmax(0, 1fr)) 72px' }}
                     >
                         <div className="min-w-0 font-medium text-gray-900 break-words leading-snug">
@@ -207,6 +289,22 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                         </div>
                     </div>
                 ))}
+                <div
+                    className="grid items-center gap-2 px-3 py-3 text-sm bg-gray-50 font-semibold"
+                    style={{ gridTemplateColumns: 'minmax(0, 1.8fr) repeat(3, minmax(0, 1fr)) 72px' }}
+                >
+                    <div className="min-w-0 text-gray-900">Total</div>
+                    <div className="text-right font-bold text-custom-red tabular-nums whitespace-nowrap">
+                        ₹{subscriberTotals.total}
+                    </div>
+                    <div className="text-right font-medium text-green-600 tabular-nums whitespace-nowrap">
+                        ₹{subscriberTotals.paid}
+                    </div>
+                    <div className={`text-right font-medium tabular-nums whitespace-nowrap ${subscriberTotals.due > 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                        ₹{subscriberTotals.due}
+                    </div>
+                    <div></div>
+                </div>
             </div>
         </div>
     );
@@ -225,6 +323,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
 
     return (
         <div>
+            {items?.length > 0 ? <DownloadButton /> : null}
             {items?.length > 0 ? renderSubscriberWiseTable() : <EmptyState />}
 
             <Modal
@@ -274,6 +373,7 @@ const GroupSubscriberWiseDataList = ({ items }) => {
                                                         ]}
                                                         heading="Subscriber Auction Wise Receivable"
                                                         companyData={userCompany}
+                                                        groupName={groupNameProp || (typeof groupName === 'string' ? groupName : '')}
                                                     />
                                                 }
                                                 fileName={generateFileName()}

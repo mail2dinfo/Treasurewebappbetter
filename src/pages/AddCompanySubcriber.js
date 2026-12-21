@@ -106,7 +106,15 @@ const AddCompanySubcriber = () => {
 
                 const data = await response.json();
                 console.log(data);
-                setList(data?.results);
+                const uniqueSubscribers = [];
+                const seenIds = new Set();
+                (data?.results || []).forEach((row) => {
+                    const id = String(row?.id || row?.subscriber_user_id || row?.subscriberId || '');
+                    if (!id || seenIds.has(id)) return;
+                    seenIds.add(id);
+                    uniqueSubscribers.push(row);
+                });
+                setList(uniqueSubscribers);
                 setIsLoading(false);
                 console.log('data retrived successfully');
             } catch (error) {

@@ -82,7 +82,15 @@ export const CompanySubscriberProvider = ({ children }) => {
       if (!res.ok) throw new Error('Failed to fetch company subscribers');
       const data = await res.json();
       console.log('Fetched subscribers data:', data);
-      dispatch({ type: 'FETCH_SUCCESS', payload: data?.results || [] });
+      const uniqueSubscribers = [];
+      const seenIds = new Set();
+      (data?.results || []).forEach((row) => {
+        const id = String(row?.id || row?.subscriber_user_id || row?.subscriberId || '');
+        if (!id || seenIds.has(id)) return;
+        seenIds.add(id);
+        uniqueSubscribers.push(row);
+      });
+      dispatch({ type: 'FETCH_SUCCESS', payload: uniqueSubscribers });
     } catch (err) {
       console.error('Error fetching company subscribers:', err.message);
       dispatch({ type: 'FETCH_ERROR', payload: err.message });

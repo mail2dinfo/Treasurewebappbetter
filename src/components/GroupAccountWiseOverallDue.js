@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import GroupSubscriberWiseResult from './GroupSubscriberWiseResult';
 import GroupAccountWiseResult from './GroupAccountWiseResult';
 
-const GroupAccountWiseOverallDue = ({ data }) => {
+const GroupAccountWiseOverallDue = ({ data, groupName = '' }) => {
     const [accountWiseData, setAccountWiseData] = useState([]);
     const [subscriberWiseData, setSubscriberWiseData] = useState([]);
 
@@ -25,10 +25,10 @@ const GroupAccountWiseOverallDue = ({ data }) => {
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start pt-2">
             <div className="min-w-0">
-                <GroupAccountWiseResult accountWiseData={accountWiseData} />
+                <GroupAccountWiseResult accountWiseData={accountWiseData} groupName={groupName} />
             </div>
             <div className="min-w-0">
-                <GroupSubscriberWiseResult subscriberWiseData={subscriberWiseData} />
+                <GroupSubscriberWiseResult subscriberWiseData={subscriberWiseData} groupName={groupName} />
             </div>
         </div>
     );
