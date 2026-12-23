@@ -7,7 +7,7 @@ const DashboardSubscriberDue = () => {
     const { dashboardDetails } = useDashboardContext();
     const {
         userMembershipBySubscriberwise
-    } = dashboardDetails.results || {};
+    } = dashboardDetails?.results || {};
 
     return (
         <Wrapper>

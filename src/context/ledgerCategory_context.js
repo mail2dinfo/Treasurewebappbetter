@@ -1,7 +1,7 @@
 import React, { createContext, useReducer, useContext, useEffect } from "react";
 import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
-import { scheduleChitSecondaryFetch } from "../utils/chitFetchPriority";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const LedgerCategoryContext = createContext();
 
@@ -110,9 +110,13 @@ export const LedgerCategoryProvider = ({ children }) => {
 
   useEffect(() => {
     if (!user?.results?.token) return undefined;
-    return scheduleChitSecondaryFetch(() => {
-      fetchLedgerCategories();
-    });
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().ledgerCategories) {
+        fetchLedgerCategories();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user?.results?.token]);
 
   return (

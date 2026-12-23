@@ -372,10 +372,6 @@ import { ReadyGroups, NewGroups, ClosedGroups, UserDetails, ScrollToTop } from '
 import { useHistory } from 'react-router-dom';
 import GroupDataInNavbar from '../components/GroupDataInNavbar';
 import { useUserContext } from '../context/user_context';
-import { useCompanySubscriberContext } from '../context/companysubscriber_context';
-import { useLedgerAccountContext } from "../context/ledgerAccount_context";
-import { useLedgerEntryContext } from "../context/ledgerEntry_context";
-import { useAobContext } from "../context/aob_context";
 import { useGroupsDetailsContext } from "../context/groups_context";
 import { FiPlus, FiSearch } from 'react-icons/fi';
 import '../style/home.css';
@@ -397,19 +393,11 @@ const HomePage = ({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const { user } = useUserContext();
-  const { fetchCompanySubscribers } = useCompanySubscriberContext();
-  const { fetchLedgerAccounts } = useLedgerAccountContext();
-  const { fetchLedgerEntries } = useLedgerEntryContext();
-  const { fetchAobs } = useAobContext();
   const { state, fetchAllGroups } = useGroupsDetailsContext();
   const { groups, premium, isLoading } = state;
 
   useEffect(() => {
     fetchAllGroups();
-    fetchCompanySubscribers();
-    fetchLedgerAccounts();
-    fetchLedgerEntries();
-    fetchAobs();
     // Only re-fetch when the auth session changes — not on every user object identity change.
   }, [user?.results?.token]);
 

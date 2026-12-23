@@ -254,7 +254,7 @@ const Card = () => {
   const [imageError, setImageError] = useState(false);
 
   const DEFAULT_IMAGE = defaultLogo;
-  const userCompany = user.results?.userCompany || null;
+  const userCompany = user?.results?.userCompany || null;
   const isUserCompanyEmpty = !userCompany;
 
   const userd = {

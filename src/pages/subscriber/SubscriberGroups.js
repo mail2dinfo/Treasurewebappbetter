@@ -35,6 +35,16 @@ const SubscriberGroups = () => {
                 return;
             }
 
+            const hasDashboardDue = groupList.every(
+                (group) => group.outstandingDue !== undefined && group.outstandingDue !== null
+            );
+            if (hasDashboardDue) {
+                setGroupDues(Object.fromEntries(
+                    groupList.map((group) => [groupDueKey(group), Number(group.outstandingDue) || 0])
+                ));
+                return;
+            }
+
             const results = await Promise.all(
                 groupList.map(async (group) => {
                     const key = groupDueKey(group);

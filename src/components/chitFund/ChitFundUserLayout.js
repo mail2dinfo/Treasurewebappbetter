@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route } from 'react-router-dom';
+import Loading from '../Loading';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -21,6 +22,7 @@ import { PayablesProvider } from '../../context/payables_context';
 import { ProductProvider } from '../../context/product_context';
 import { BillingProvider } from '../../context/billing_context';
 import BillingAppGuards from '../BillingAppGuards';
+import ChitFundRouteSync from './ChitFundRouteSync';
 
 // Chit Fund User Components
 import Navbar from '../Navbar';
@@ -28,35 +30,34 @@ import Sidebar from '../Sidebar';
 import ChitFundAppMenuBar from './ChitFundAppMenuBar';
 import { CHIT_BASE_PATH } from './chitFundMenuItems';
 
-// Chit Fund User Pages (Full access)
-import HomePage from '../../pages/HomePage';
-import Company from '../Company';
-import GroupsPage from '../../pages/GroupsPage';
-import AdaptiveGroupsPage from '../../pages/AdaptiveGroupsPage';
-import FlexibleGroupsPage from '../../pages/FlexibleGroupsPage';
-import SingleEmployeePage from '../../pages/SingleEmployeePage';
-import AddAob from '../AddAob';
-import DashboardPage from '../../pages/DashboardPage';
-import Ledger from '../../pages/Ledger';
-import Receivables from '../../pages/Receivables';
-import Payables from '../../pages/Payables';
-import ProductsPage from '../../pages/ProductsPage';
-import MyBillingPage from '../../pages/MyBillingPage';
-import Subscribers from '../Subscribers';
-import GroupStepForm from '../../pages/MultiStepGroupCreation_New/MultiStepForm';
-import SubscriberStepForm from '../../pages/MultiStepCustomerCreation/SubscriberStepForm';
-import Help from '../../pages/Help';
-import Faq from '../../pages/Faq';
-import AdminSettings from '../AdminSettings';
-import PersonalSettings from '../PersonalSettings';
-import AddSub from '../../pages/AddSub';
-import AddSubcriber from '../../pages/AddSubcriber';
-import AuctionsPage from '../../pages/AuctionsPage';
-import Winner from '../Winner';
-import SubscriberProfile from '../../pages/SubscriberProfile';
-import SubscriberPasswordUpdate from '../../pages/SubscriberPasswordUpdate';
-import UserDue from '../../pages/UserDue';
-import CustomerDue from '../../pages/CustomerDue';
+const HomePage = lazy(() => import('../../pages/HomePage'));
+const Company = lazy(() => import('../Company'));
+const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
+const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
+const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
+const SingleEmployeePage = lazy(() => import('../../pages/SingleEmployeePage'));
+const AddAob = lazy(() => import('../AddAob'));
+const DashboardPage = lazy(() => import('../../pages/DashboardPage'));
+const Ledger = lazy(() => import('../../pages/Ledger'));
+const Receivables = lazy(() => import('../../pages/Receivables'));
+const Payables = lazy(() => import('../../pages/Payables'));
+const ProductsPage = lazy(() => import('../../pages/ProductsPage'));
+const MyBillingPage = lazy(() => import('../../pages/MyBillingPage'));
+const Subscribers = lazy(() => import('../Subscribers'));
+const GroupStepForm = lazy(() => import('../../pages/MultiStepGroupCreation_New/MultiStepForm'));
+const SubscriberStepForm = lazy(() => import('../../pages/MultiStepCustomerCreation/SubscriberStepForm'));
+const Help = lazy(() => import('../../pages/Help'));
+const Faq = lazy(() => import('../../pages/Faq'));
+const AdminSettings = lazy(() => import('../AdminSettings'));
+const PersonalSettings = lazy(() => import('../PersonalSettings'));
+const AddSub = lazy(() => import('../../pages/AddSub'));
+const AddSubcriber = lazy(() => import('../../pages/AddSubcriber'));
+const AuctionsPage = lazy(() => import('../../pages/AuctionsPage'));
+const Winner = lazy(() => import('../Winner'));
+const SubscriberProfile = lazy(() => import('../../pages/SubscriberProfile'));
+const SubscriberPasswordUpdate = lazy(() => import('../../pages/SubscriberPasswordUpdate'));
+const UserDue = lazy(() => import('../../pages/UserDue'));
+const CustomerDue = lazy(() => import('../../pages/CustomerDue'));
 
 const ChitFundUserLayout = () => {
     return (
@@ -78,6 +79,7 @@ const ChitFundUserLayout = () => {
                                                                 <ReceivablesProvider>
                                                                 <BillingAppGuards>
                                                                 <div className="min-h-screen bg-gray-50">
+                                                                    <ChitFundRouteSync />
                                                                     <Navbar />
                                                                     {/* Spacer for fixed top navbar (h-20) */}
                                                                     <div className="h-20" aria-hidden="true" />
@@ -90,6 +92,7 @@ const ChitFundUserLayout = () => {
                                                                         paddingRight: '0',
                                                                         paddingBottom: '0'
                                                                     }}>
+                                                                        <Suspense fallback={<Loading label="Loading..." />}>
                                                                         <Switch>
                                                                             {/* Chit Fund User Routes (Full Business Owner Access) */}
                                                                             <Route path="/chit-fund/user" exact component={HomePage} />
@@ -136,6 +139,7 @@ const ChitFundUserLayout = () => {
                                                                             <Route path="/chit-fund/user/addgroupsubscriber/:groupId/addnew" component={AddSubcriber} />
                                                                             <Route path="/chit-fund/user/addgroupsubscriber/:groupId/addcompanysubcriber" component={Subscribers} />
                                                                         </Switch>
+                                                                        </Suspense>
                                                                     </main>
 
                                                                     <ToastContainer

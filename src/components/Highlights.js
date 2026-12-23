@@ -18,7 +18,7 @@ const Highlights = ({ groups, premium }) => {
   const { payables } = usePayablesContext();
 
   useEffect(() => {
-    if (user.results.userAccounts && user.results.userAccounts.length > 0) {
+    if (user?.results?.userAccounts && user.results.userAccounts.length > 0) {
       const membership = user.results.userAccounts[0];
       setMembershipId(membership.parent_membership_id);
     }

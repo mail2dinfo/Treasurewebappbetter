@@ -135,7 +135,7 @@ import { useDashboardContext } from '../context/dashboard_context';
 
 const DashboardSubscriberGroupWiseAccounts = () => {
   const { dashboardDetails } = useDashboardContext();
-  const { userMembershipSubcriberwiseGroupDue } = dashboardDetails.results || {};
+  const { userMembershipSubcriberwiseGroupDue } = dashboardDetails?.results || {};
 
   return (
     <article>

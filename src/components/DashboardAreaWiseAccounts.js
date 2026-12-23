@@ -138,7 +138,7 @@ const DashboardAreaWiseAccounts = () => {
   const {
     userMembershipAreaWiseSubcriberDue
 
-  } = dashboardDetails.results || {};
+  } = dashboardDetails?.results || {};
 
   return (
     <>

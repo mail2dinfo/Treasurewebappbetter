@@ -210,9 +210,11 @@ export const BillingProvider = ({
         dispatch({ type: 'FETCH_START' });
         try {
             await ensureAppSubscription();
-            await fetchCurrentSubscription({ silent: true });
-            await fetchPaymentHistory({ silent: true });
-            await fetchAvailablePlans();
+            await Promise.all([
+                fetchCurrentSubscription({ silent: true }),
+                fetchPaymentHistory({ silent: true }),
+                fetchAvailablePlans(),
+            ]);
         } catch (error) {
             dispatch({ type: 'FETCH_ERROR', payload: error.message || 'Failed to load billing' });
         }

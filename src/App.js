@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Switch, Route, Redirect } from 'react-router-dom';
+import Loading from './components/Loading';
 import { ScrollToTop, SignUp, VerifyOTP, Login, ForgetPassword } from './components';
 import { LandingPage, AppSelectionPage } from './pages';
 import SuperAdminHome from './pages/SuperAdminHome';
@@ -16,12 +17,6 @@ import { PlatformAccessProvider } from './context/platformAccess_context';
 import { LedgerAccountProvider } from './context/ledgerAccount_context';
 import PlatformEmployeesPage from './pages/PlatformEmployeesPage';
 
-// New Business App Layouts
-import ChitFundUserLayout from './components/chitFund/ChitFundUserLayout';
-import ChitFundSubscriberLayout from './components/chitFund/ChitFundSubscriberLayout';
-import ChitFundManagerLayout from './components/chitFund/ChitFundManagerLayout';
-import ChitFundAccountantLayout from './components/chitFund/ChitFundAccountantLayout';
-import ChitFundCollectorLayout from './components/chitFund/ChitFundCollectorLayout';
 import DailyCollectionAdminLayout from './components/dailyCollection/DailyCollectionAdminLayout';
 import DailyCollectionCustomerLayout from './components/dailyCollection/DailyCollectionCustomerLayout';
 import DailyCollectionCollectorLayout from './components/dailyCollection/DailyCollectionCollectorLayout';
@@ -72,6 +67,12 @@ import DailyCollectionLayout from './components/dailyCollection/DailyCollectionL
 import PrivateRoute from './pages/PrivateRoute';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
 
+const ChitFundUserLayout = lazy(() => import('./components/chitFund/ChitFundUserLayout'));
+const ChitFundSubscriberLayout = lazy(() => import('./components/chitFund/ChitFundSubscriberLayout'));
+const ChitFundManagerLayout = lazy(() => import('./components/chitFund/ChitFundManagerLayout'));
+const ChitFundAccountantLayout = lazy(() => import('./components/chitFund/ChitFundAccountantLayout'));
+const ChitFundCollectorLayout = lazy(() => import('./components/chitFund/ChitFundCollectorLayout'));
+
 
 function App() {
     return (
@@ -80,6 +81,7 @@ function App() {
                 <LedgerAccountProvider>
                     <Router>
                     <ScrollToTop />
+                    <Suspense fallback={<Loading label="Loading..." />}>
                     <Switch>
                         {/* Super Admin Portal */}
                         <PrivateRoute exact path="/super-admin/user-analytics" component={SuperAdminUserAnalytics} />
@@ -236,6 +238,7 @@ function App() {
                             <LandingPage />
                         </Route>
                     </Switch>
+                    </Suspense>
                     <WhatsAppFloatingButton />
                     </Router>
                 </LedgerAccountProvider>

@@ -1,22 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Switch, Route, Redirect } from 'react-router-dom';
 import { useSubscriberContext, SubscriberProvider } from '../../context/subscriber/SubscriberContext';
 import { LanguageProvider } from '../../context/language_context';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import Loading from '../Loading';
 
-// Chit Fund Subscriber Layout Components
 import SubscriberHeader from '../subscriber/layout/SubscriberHeader';
 import SubscriberFooter from '../subscriber/layout/SubscriberFooter';
 
-// Chit Fund Subscriber Pages
-import SubscriberDashboard from '../../pages/subscriber/SubscriberDashboard';
-import SubscriberGroups from '../../pages/subscriber/SubscriberGroups';
-import SubscriberGroupDetails from '../../pages/subscriber/SubscriberGroupDetails';
-import SubscriberLiveAuction from '../../pages/subscriber/SubscriberLiveAuction';
-import SubscriberTransactions from '../../pages/subscriber/SubscriberTransactions';
-import SubscriberProfile from '../../pages/subscriber/SubscriberProfile';
-import SubscriberLogin from '../../pages/subscriber/SubscriberLogin';
+const SubscriberDashboard = lazy(() => import('../../pages/subscriber/SubscriberDashboard'));
+const SubscriberGroups = lazy(() => import('../../pages/subscriber/SubscriberGroups'));
+const SubscriberGroupDetails = lazy(() => import('../../pages/subscriber/SubscriberGroupDetails'));
+const SubscriberLiveAuction = lazy(() => import('../../pages/subscriber/SubscriberLiveAuction'));
+const SubscriberTransactions = lazy(() => import('../../pages/subscriber/SubscriberTransactions'));
+const SubscriberProfile = lazy(() => import('../../pages/subscriber/SubscriberProfile'));
+const SubscriberLogin = lazy(() => import('../../pages/subscriber/SubscriberLogin'));
 
 const ChitFundSubscriberLayoutContent = () => {
     const { isAuthenticated } = useSubscriberContext();
@@ -34,12 +33,14 @@ const ChitFundSubscriberLayoutContent = () => {
     if (!isAuthenticated) {
         return (
             <div className="subscriber-layout">
+                <Suspense fallback={<Loading label="Loading..." />}>
                 <Switch>
                     <Route path="/chit-fund/subscriber/login" component={SubscriberLogin} />
                     <Route path="/chit-fund/subscriber">
                         <Redirect to="/chit-fund/subscriber/login" />
                     </Route>
                 </Switch>
+                </Suspense>
             </div>
         );
     }
@@ -49,6 +50,7 @@ const ChitFundSubscriberLayoutContent = () => {
             <div className="subscriber-layout">
                 <SubscriberHeader />
                 <main className="subscriber-main-content">
+                    <Suspense fallback={<Loading label="Loading..." />}>
                     <Switch>
                         <Route path="/chit-fund/subscriber" exact>
                             <Redirect to="/chit-fund/subscriber/groups" />
@@ -63,6 +65,7 @@ const ChitFundSubscriberLayoutContent = () => {
                             <Redirect to="/chit-fund/subscriber/groups" />
                         </Route>
                     </Switch>
+                    </Suspense>
                 </main>
                 <SubscriberFooter />
                 <ToastContainer

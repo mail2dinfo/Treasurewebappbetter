@@ -3,6 +3,7 @@ import { useUserContext } from "./user_context"; // Your user context hook
 import { API_BASE_URL, readApiResponse } from "../utils/apiConfig"; // Your API base URL config
 import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const LedgerAccountContext = createContext();
 
@@ -83,13 +84,20 @@ export const LedgerAccountProvider = ({ children }) => {
   fetchLedgerAccountsRef.current = fetchLedgerAccounts;
 
   useCompanyLiveEvents(() => {
+    if (!chitPathNeeds().ledgerAccounts) return;
     fetchLedgerAccountsRef.current?.({ silent: true });
   }, Boolean(user?.results?.token));
 
   useEffect(() => {
-    if (user?.results?.token) {
-      fetchLedgerAccounts();
-    }
+    if (!user?.results?.token) return undefined;
+    const loadIfNeeded = () => {
+      const path = window.location.pathname;
+      if (!path.includes("/chit-fund/") || chitPathNeeds(path).ledgerAccounts) {
+        fetchLedgerAccounts();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user, fetchLedgerAccounts]);
 
   const addLedgerAccount = async (newAccount) => {

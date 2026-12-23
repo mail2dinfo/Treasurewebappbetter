@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { useUserContext } from './user_context';
-import { scheduleChitSecondaryFetch } from '../utils/chitFetchPriority';
+import { chitPathNeeds, subscribeChitRoute } from '../utils/chitFetchPriority';
 
 const EmployeeContext = createContext();
 
@@ -117,9 +117,13 @@ export const EmployeeProvider = ({ children }) => {
 
   useEffect(() => {
     if (!user?.results?.token) return undefined;
-    return scheduleChitSecondaryFetch(() => {
-      fetchEmployees();
-    });
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().employees) {
+        fetchEmployees();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user]);
 
   return (

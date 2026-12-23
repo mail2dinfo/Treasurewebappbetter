@@ -7,7 +7,7 @@ const DashboardGroupsAccounts = () => {
     const { dashboardDetails } = useDashboardContext();
     const {
         userMembershipByGroupId,
-    } = dashboardDetails.results || {};
+    } = dashboardDetails?.results || {};
     console.log('mani- masi');
     console.log(userMembershipByGroupId);
     return (

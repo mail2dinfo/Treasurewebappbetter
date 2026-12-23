@@ -1,16 +1,14 @@
 import { createContext, useContext, useReducer, useCallback, useEffect } from 'react';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { useUserContext } from './user_context';
-import { scheduleChitSecondaryFetch } from '../utils/chitFetchPriority';
+import { chitPathNeeds, subscribeChitRoute } from '../utils/chitFetchPriority';
 
 // 1. Create Context
 const CompanySubscriberContext = createContext(null);
-console.log('CompanySubscriberContext created:', CompanySubscriberContext);
 
 // 2. Context Hook
 export const useCompanySubscriberContext = () => {
   const context = useContext(CompanySubscriberContext);
-  console.log('useCompanySubscriberContext called, returning:', context);
 
   if (!context) {
     console.error('useCompanySubscriberContext: Context is undefined! This means the component is not wrapped in CompanySubscriberProvider');
@@ -63,9 +61,6 @@ export const CompanySubscriberProvider = ({ children }) => {
   const [state, dispatch] = useReducer(reducer, initialState);
   const { user } = useUserContext();
 
-  console.log('CompanySubscriberProvider rendering with state:', state);
-  console.log('CompanySubscriberProvider children:', children);
-
   const fetchCompanySubscribers = useCallback(async () => {
     if (!user?.results?.token) return;
 
@@ -82,7 +77,6 @@ export const CompanySubscriberProvider = ({ children }) => {
 
       if (!res.ok) throw new Error('Failed to fetch company subscribers');
       const data = await res.json();
-      console.log('Fetched subscribers data:', data);
       const uniqueSubscribers = [];
       const seenIds = new Set();
       (data?.results || []).forEach((row) => {
@@ -98,12 +92,15 @@ export const CompanySubscriberProvider = ({ children }) => {
     }
   }, [user]);
 
-  // Automatically fetch subscribers when user is available
   useEffect(() => {
-    if (!(user?.results?.token && state.companySubscribers.length === 0)) return undefined;
-    return scheduleChitSecondaryFetch(() => {
-      fetchCompanySubscribers();
-    });
+    if (!user?.results?.token) return undefined;
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().subscribers && state.companySubscribers.length === 0) {
+        fetchCompanySubscribers();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user, fetchCompanySubscribers, state.companySubscribers.length]);
 
 
@@ -114,8 +111,6 @@ export const CompanySubscriberProvider = ({ children }) => {
     fetchCompanySubscribers,
     dispatch,
   };
-
-  console.log('CompanySubscriberProvider providing context value:', contextValue);
 
   return (
     <CompanySubscriberContext.Provider value={contextValue}>

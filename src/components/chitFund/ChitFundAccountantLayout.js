@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import Loading from '../Loading';
 
 import { SubscriberProvider } from '../../context/subscriber/SubscriberContext';
 import { AobProvider } from '../../context/aob_context';
@@ -17,19 +18,20 @@ import { PayablesProvider } from '../../context/payables_context';
 import { DashboardProvider } from '../../context/dashboard_context';
 
 import ChitFundAccountantNavbar from './ChitFundAccountantNavbar';
+import ChitFundRouteSync from './ChitFundRouteSync';
 
-import HomePage from '../../pages/HomePage';
-import DashboardPage from '../../pages/DashboardPage';
-import Ledger from '../../pages/Ledger';
-import Receivables from '../../pages/Receivables';
-import Payables from '../../pages/Payables';
-import GroupsPage from '../../pages/GroupsPage';
-import AdaptiveGroupsPage from '../../pages/AdaptiveGroupsPage';
-import FlexibleGroupsPage from '../../pages/FlexibleGroupsPage';
-import AuctionsPage from '../../pages/AuctionsPage';
-import Winner from '../Winner';
-import UserDue from '../../pages/UserDue';
-import CustomerDue from '../../pages/CustomerDue';
+const HomePage = lazy(() => import('../../pages/HomePage'));
+const DashboardPage = lazy(() => import('../../pages/DashboardPage'));
+const Ledger = lazy(() => import('../../pages/Ledger'));
+const Receivables = lazy(() => import('../../pages/Receivables'));
+const Payables = lazy(() => import('../../pages/Payables'));
+const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
+const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
+const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
+const AuctionsPage = lazy(() => import('../../pages/AuctionsPage'));
+const Winner = lazy(() => import('../Winner'));
+const UserDue = lazy(() => import('../../pages/UserDue'));
+const CustomerDue = lazy(() => import('../../pages/CustomerDue'));
 
 const accountantHome = (props) => (
     <HomePage
@@ -58,7 +60,9 @@ const ChitFundAccountantLayout = () => {
                                                 <PayablesProvider>
                                                     <DashboardProvider>
                                                         <div className="min-h-screen bg-gray-50">
+                                                            <ChitFundRouteSync />
                                                             <ChitFundAccountantNavbar />
+                                                            <Suspense fallback={<Loading label="Loading..." />}>
                                                             <Switch>
                                                                 <Route path="/chit-fund/accountant" exact render={accountantHome} />
                                                                 <Route path="/chit-fund/accountant/home" render={accountantHome} />
@@ -75,6 +79,7 @@ const ChitFundAccountantLayout = () => {
                                                                 <Route path="/chit-fund/accountant/groups/:groupId/customer-due" component={CustomerDue} />
                                                                 <Route path="/chit-fund/accountant/groups/:groupId" component={GroupsPage} />
                                                             </Switch>
+                                                            </Suspense>
 
                                                             <ToastContainer
                                                                 position="top-right"

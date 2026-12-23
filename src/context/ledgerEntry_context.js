@@ -3,7 +3,7 @@ import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
-import { scheduleChitSecondaryFetch } from "../utils/chitFetchPriority";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const LedgerEntryContext = createContext();
 
@@ -134,6 +134,7 @@ export const LedgerEntryProvider = ({ children }) => {
   fetchLedgerEntriesRef.current = fetchLedgerEntries;
 
   useCompanyLiveEvents(() => {
+    if (!chitPathNeeds().ledgerEntries) return;
     fetchLedgerEntriesRef.current?.(filtersRef.current, {
       silent: true,
       page: pageRef.current,
@@ -143,9 +144,13 @@ export const LedgerEntryProvider = ({ children }) => {
 
   useEffect(() => {
     if (!user?.results?.token) return undefined;
-    return scheduleChitSecondaryFetch(() => {
-      fetchLedgerEntries(filtersRef.current, { page: state.page, limit: state.limit });
-    });
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().ledgerEntries) {
+        fetchLedgerEntries(filtersRef.current, { page: state.page, limit: state.limit });
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user, state.page, state.limit, fetchLedgerEntries]);
 
   const addLedgerEntry = async (newEntry) => {

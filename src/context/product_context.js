@@ -2,7 +2,7 @@ import React, { createContext, useReducer, useContext, useEffect, useCallback } 
 import { useUserContext } from "./user_context";
 import { usePlatformAccess } from "./platformAccess_context";
 import { API_BASE_URL } from "../utils/apiConfig";
-import { scheduleChitSecondaryFetch } from "../utils/chitFetchPriority";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const ProductContext = createContext();
 
@@ -168,9 +168,13 @@ export const ProductProvider = ({ children }) => {
     // Load products when user logs in
     useEffect(() => {
         if (!user?.results?.token) return undefined;
-        return scheduleChitSecondaryFetch(() => {
-            loadProducts();
-        });
+        const loadIfNeeded = () => {
+            if (chitPathNeeds().products) {
+                loadProducts();
+            }
+        };
+        loadIfNeeded();
+        return subscribeChitRoute(loadIfNeeded);
     }, [user?.results?.token, loadProducts]);
 
     return (

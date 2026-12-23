@@ -3,8 +3,6 @@ import { usePayablesContext } from '../context/payables_context';
 import { useAobContext } from '../context/aob_context';
 import { useUserContext } from '../context/user_context';
 import PayablePaymentModal from '../components/PayablePaymentModal';
-import ReceivableReceitPdf from '../components/PDF/ReceivableReceitPdf';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import {
   FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign,
   FiCreditCard, FiTrendingUp, FiDownload, FiPlus, FiMinus, FiGrid, FiList,
@@ -105,11 +103,44 @@ const Payables = () => {
 
   const getUserImageSrc = (person) => {
     const candidates = [
-      person?.user_image_base64format,
       person?.user_image_from_s3,
       person?.user_image,
+      person?.user_image_base64format,
     ];
     return candidates.find(isValidUserImage) || null;
+  };
+
+  const downloadPayablePdf = async (person, payment) => {
+    const [{ pdf }, { default: ReceivableReceitPdf }] = await Promise.all([
+      import('@react-pdf/renderer'),
+      import('../components/PDF/ReceivableReceitPdf'),
+    ]);
+    const blob = await pdf(
+      <ReceivableReceitPdf
+        title="Payable Details"
+        receivableData={{
+          subscriberName: person.name,
+          billNumber: payment.id,
+          paymentId: payment.id,
+          paymentType: payment.payment_type,
+          paymentMethod: payment.payment_method,
+          groupName: person.group_name,
+          auctionDate: formatDate(person.auct_date),
+          createdAt: payment.created_at ? formatDate(payment.created_at) : null,
+          created_at: payment.created_at,
+          paymentAmount: payment.payment_amount,
+        }}
+        companyData={userCompany}
+      />
+    ).toBlob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Receipt-${payment.id}-${person.name}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const renderUserAvatar = (person, options = {}) => {
@@ -234,35 +265,14 @@ const Payables = () => {
                       <FaWhatsapp className="w-3 h-3" />
                       Send Bill
                     </button>
-                    <PDFDownloadLink
-                    key={`payable-payment-${payment.id}`}
-                    document={
-                      <ReceivableReceitPdf
-                        title="Payable Details"
-                        receivableData={{
-                          subscriberName: person.name,
-                          billNumber: payment.id,
-                          paymentId: payment.id,
-                          paymentType: payment.payment_type,
-                          paymentMethod: payment.payment_method,
-                          groupName: person.group_name,
-                          auctionDate: formatDate(person.auct_date),
-                          createdAt: payment.created_at ? formatDate(payment.created_at) : null,
-                          created_at: payment.created_at,
-                          paymentAmount: payment.payment_amount,
-                        }}
-                        companyData={userCompany}
-                      />
-                    }
-                    fileName={`Receipt-${payment.id}-${person.name}-${Date.now()}.pdf`}
-                  >
-                    {({ loading }) => (
-                      <button type="button" className="px-2 py-1 bg-custom-red text-white text-xs rounded-md flex items-center gap-1 hover:bg-red-700">
-                        <FiDownload className="w-3 h-3" />
-                        {loading ? 'Preparing...' : 'PDF'}
-                      </button>
-                    )}
-                  </PDFDownloadLink>
+                    <button
+                      type="button"
+                      onClick={() => downloadPayablePdf(person, payment)}
+                      className="px-2 py-1 bg-custom-red text-white text-xs rounded-md flex items-center gap-1 hover:bg-red-700"
+                    >
+                      <FiDownload className="w-3 h-3" />
+                      PDF
+                    </button>
                   </div>
                 </td>
               </tr>

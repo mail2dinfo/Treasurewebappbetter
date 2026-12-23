@@ -4,6 +4,7 @@ import HomePage from '../../pages/HomePage';
 import { API_BASE_URL, readApiResponse } from '../../utils/apiConfig';
 import { useUserContext } from '../../context/user_context';
 import { usePayablesContext } from '../../context/payables_context';
+import { useReceivablesContext } from '../../context/receivables_context';
 import { usePlatformAccess } from '../../context/platformAccess_context';
 
 const money = (value) => Number(value || 0).toLocaleString('en-IN', {
@@ -14,6 +15,7 @@ const money = (value) => Number(value || 0).toLocaleString('en-IN', {
 const ChitFundManagerHome = ({ showDashboard = true }) => {
     const { user } = useUserContext();
     const { payables } = usePayablesContext();
+    const { receivables, hasLoaded: receivablesLoaded, error: receivablesError } = useReceivablesContext();
     const platform = usePlatformAccess();
     const token = user?.results?.token;
     const canViewReceivables = platform.hasPermission('chit_home_view_receivable');
@@ -29,52 +31,109 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
             setIsLoadingSummary(false);
             return;
         }
+        if (canViewReceivables && !receivablesLoaded) {
+            setIsLoadingSummary(true);
+            return;
+        }
         const loadSummary = async () => {
             setIsLoadingSummary(true);
             try {
-                const [dashboardResponse, employeesResponse] = await Promise.all([
-                    canViewReceivables
-                        ? fetch(`${API_BASE_URL}/dashboard`, {
+                if (canViewReceivables) {
+                    if (receivablesLoaded && !receivablesError) {
+                        setTotalReceivable((receivables || []).reduce(
+                            (sum, receivable) => sum + Number(receivable.rbdue || 0),
+                            0
+                        ));
+                    } else {
+                        const dashboardResponse = await fetch(`${API_BASE_URL}/dashboard`, {
                             headers: { Authorization: `Bearer ${token}` },
-                        })
-                        : Promise.resolve(null),
-                    canViewCollectorSummary
-                        ? fetch(`${API_BASE_URL}/employee/all`, {
-                            headers: { Authorization: `Bearer ${token}` },
-                        })
-                        : Promise.resolve(null),
-                ]);
-                const dashboardData = dashboardResponse
-                    ? await readApiResponse(dashboardResponse)
-                    : {};
-                const employeeData = employeesResponse
-                    ? await readApiResponse(employeesResponse)
-                    : {};
-                setTotalReceivable(Number(
-                    dashboardData?.results?.userMembershipTotalDue?.[0]?.due || 0
-                ));
+                        });
+                        const dashboardData = await readApiResponse(dashboardResponse);
+                        setTotalReceivable(Number(
+                            dashboardData?.results?.userMembershipTotalDue?.[0]?.due || 0
+                        ));
+                    }
+                }
 
+                if (!canViewCollectorSummary) {
+                    setCollectorTotals([]);
+                    return;
+                }
+
+                try {
+                    const summaryResponse = await fetch(
+                        `${API_BASE_URL}/collector-area/company-receivable-summary`,
+                        { headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    if (summaryResponse.ok) {
+                        const summaryData = await readApiResponse(summaryResponse);
+                        const collectors = summaryData?.results?.collectors || [];
+                        setCollectorTotals(collectors.sort((left, right) => right.amount - left.amount));
+                        return;
+                    }
+                } catch (error) {
+                    // Older API builds do not have the summary route yet.
+                }
+
+                const employeesResponse = await fetch(`${API_BASE_URL}/employee/all`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                const employeeData = await readApiResponse(employeesResponse);
                 const employeeRows = Array.isArray(employeeData?.results)
                     ? employeeData.results
                     : employeeData?.results?.employees || [];
                 const collectors = employeeRows.filter(
                     (employee) => String(employee.role || '').toUpperCase() === 'COLLECTOR'
                 );
+
+                if (receivablesLoaded && !receivablesError) {
+                    const totals = await Promise.all(collectors.map(async (collector) => {
+                        try {
+                            const response = await fetch(`${API_BASE_URL}/collector-area/${collector.id}`, {
+                                headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const data = await readApiResponse(response);
+                            const areaNames = new Set(
+                                (data?.results?.assignedAreas || []).map((area) => area.aob).filter(Boolean)
+                            );
+                            const matched = (receivables || []).filter((receivable) => areaNames.has(receivable.aob));
+                            return {
+                                id: collector.id,
+                                name: collector.name || 'Collector',
+                                amount: matched.reduce(
+                                    (sum, receivable) => sum + Number(receivable.rbdue || 0),
+                                    0
+                                ),
+                                subscriberCount: matched.length,
+                            };
+                        } catch (error) {
+                            return {
+                                id: collector.id,
+                                name: collector.name || 'Collector',
+                                amount: 0,
+                                subscriberCount: 0,
+                            };
+                        }
+                    }));
+                    setCollectorTotals(totals.sort((left, right) => right.amount - left.amount));
+                    return;
+                }
+
                 const totals = await Promise.all(collectors.map(async (collector) => {
                     try {
                         const response = await fetch(`${API_BASE_URL}/collector-area/${collector.id}/receivables`, {
                             headers: { Authorization: `Bearer ${token}` },
                         });
                         const data = await readApiResponse(response);
-                        const receivables = data?.results?.receivables || [];
+                        const collectorReceivables = data?.results?.receivables || [];
                         return {
                             id: collector.id,
                             name: collector.name || 'Collector',
-                            amount: receivables.reduce(
+                            amount: collectorReceivables.reduce(
                                 (sum, receivable) => sum + Number(receivable.rbdue || 0),
                                 0
                             ),
-                            subscriberCount: receivables.length,
+                            subscriberCount: collectorReceivables.length,
                         };
                     } catch (error) {
                         return {
@@ -94,7 +153,7 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
             }
         };
         loadSummary();
-    }, [showDashboard, token, canViewReceivables, canViewCollectorSummary]);
+    }, [showDashboard, token, canViewReceivables, canViewCollectorSummary, receivables, receivablesLoaded, receivablesError]);
 
     const totalPayable = (payables || []).reduce(
         (sum, payable) => sum + Number(payable.pbdue || 0),

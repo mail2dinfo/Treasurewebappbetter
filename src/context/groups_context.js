@@ -78,8 +78,6 @@ export const GroupsDetailsProvider = ({ children }) => {
             if (!response.ok) throw new Error('Failed to fetch all groups');
 
             const data = await response.json();
-            console.log("From group context")
-            console.log(data)
             dispatch({ type: 'FETCH_ALL_GROUPS_SUCCESS', payload: data.results });
         } catch (error) {
             dispatch({ type: 'FETCH_ERROR', payload: error.message });
@@ -102,8 +100,6 @@ export const GroupsDetailsProvider = ({ children }) => {
             if (!response.ok) throw new Error('Failed to fetch group details');
 
             const data = await response.json();
-            console.log('from Group details')
-            console.log(data)
             dispatch({ type: 'FETCH_SINGLE_GROUP_SUCCESS', payload: data });
         } catch (error) {
             dispatch({ type: 'FETCH_ERROR', payload: error.message });

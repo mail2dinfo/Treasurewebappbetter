@@ -10,7 +10,7 @@ const DashboardMasterInfo = () => {
     userMembershipTotalDue,
     userMembershipTotalGroups,
     userMembershipNoofSubscribers,
-  } = dashboardDetails.results || {};
+  } = dashboardDetails?.results || {};
 
   // Extract specific properties from nested objects
   const total = userMembershipTotalDue?.[0]?.total;

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route, Redirect } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import Loading from '../Loading';
 
 // Chit Fund Manager Contexts (Limited access for manager role)
 import { SubscriberProvider } from '../../context/subscriber/SubscriberContext';
@@ -18,36 +19,35 @@ import { LedgerEntryProvider } from '../../context/ledgerEntry_context';
 import { LedgerCategoryProvider } from '../../context/ledgerCategory_context';
 import { ProductProvider } from '../../context/product_context';
 import { CollectorAreaProvider } from '../../context/collectorArea_context';
+import ChitFundRouteSync from './ChitFundRouteSync';
 
-// Chit Fund Manager Components
 import ChitFundManagerNavbar from './ChitFundManagerNavbar';
-import ChitFundManagerHome from './ChitFundManagerHome';
-
-// Chit Fund Manager Pages (Limited access - no billing, employees, etc.)
-import GroupsPage from '../../pages/GroupsPage';
-import AdaptiveGroupsPage from '../../pages/AdaptiveGroupsPage';
-import FlexibleGroupsPage from '../../pages/FlexibleGroupsPage';
-import DashboardPage from '../../pages/DashboardPage';
-import Subscribers from '../Subscribers';
-import GroupStepForm from '../../pages/MultiStepGroupCreation_New/MultiStepForm';
-import SubscriberStepForm from '../../pages/MultiStepCustomerCreation/SubscriberStepForm';
-import AuctionsPage from '../../pages/AuctionsPage';
-import Winner from '../Winner';
-import Receivables from '../../pages/Receivables';
-import Payables from '../../pages/Payables';
-import AddSub from '../../pages/AddSub';
-import AddSubcriber from '../../pages/AddSubcriber';
-import UserDue from '../../pages/UserDue';
-import CustomerDue from '../../pages/CustomerDue';
-import AddAob from '../AddAob';
-import PlatformEmployeesPage from '../../pages/PlatformEmployeesPage';
-import ChitFundManagerReports from '../../pages/chitFund/ChitFundManagerReports';
-import SubscriberProfile from '../../pages/SubscriberProfile';
-import SubscriberPasswordUpdate from '../../pages/SubscriberPasswordUpdate';
-import ProductsPage from '../../pages/ProductsPage';
-import Ledger from '../../pages/Ledger';
 import { usePlatformAccess } from '../../context/platformAccess_context';
 import { CHIT_NAV_ANY } from '../../utils/chitPermissionCatalog';
+
+const ChitFundManagerHome = lazy(() => import('./ChitFundManagerHome'));
+const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
+const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
+const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
+const DashboardPage = lazy(() => import('../../pages/DashboardPage'));
+const Subscribers = lazy(() => import('../Subscribers'));
+const GroupStepForm = lazy(() => import('../../pages/MultiStepGroupCreation_New/MultiStepForm'));
+const SubscriberStepForm = lazy(() => import('../../pages/MultiStepCustomerCreation/SubscriberStepForm'));
+const AuctionsPage = lazy(() => import('../../pages/AuctionsPage'));
+const Winner = lazy(() => import('../Winner'));
+const Receivables = lazy(() => import('../../pages/Receivables'));
+const Payables = lazy(() => import('../../pages/Payables'));
+const AddSub = lazy(() => import('../../pages/AddSub'));
+const AddSubcriber = lazy(() => import('../../pages/AddSubcriber'));
+const UserDue = lazy(() => import('../../pages/UserDue'));
+const CustomerDue = lazy(() => import('../../pages/CustomerDue'));
+const AddAob = lazy(() => import('../AddAob'));
+const PlatformEmployeesPage = lazy(() => import('../../pages/PlatformEmployeesPage'));
+const ChitFundManagerReports = lazy(() => import('../../pages/chitFund/ChitFundManagerReports'));
+const SubscriberProfile = lazy(() => import('../../pages/SubscriberProfile'));
+const SubscriberPasswordUpdate = lazy(() => import('../../pages/SubscriberPasswordUpdate'));
+const ProductsPage = lazy(() => import('../../pages/ProductsPage'));
+const Ledger = lazy(() => import('../../pages/Ledger'));
 
 const ChitFundManagerLayout = () => {
     const platform = usePlatformAccess();
@@ -92,9 +92,11 @@ const ChitFundManagerLayout = () => {
                                                 <PayablesProvider>
                                                     <ProductProvider>
                                         <div className="min-h-screen bg-gray-50">
+                                            <ChitFundRouteSync />
                                             <ChitFundManagerNavbar />
 
                                             <div>
+                                                <Suspense fallback={<Loading label="Loading..." />}>
                                                 <Switch>
                                                     <Route exact path="/chit-fund/manager" render={(props) => guardedRoute(ChitFundManagerHome, CHIT_NAV_ANY.home, props)} />
                                                     <Route exact path="/chit-fund/manager/home" render={(props) => guardedRoute(ChitFundManagerHome, CHIT_NAV_ANY.home, props)} />
@@ -157,6 +159,7 @@ const ChitFundManagerLayout = () => {
                                                     )} />
                                                     <Redirect to={firstAllowedPath} />
                                                 </Switch>
+                                                </Suspense>
                                             </div>
 
                                             <ToastContainer

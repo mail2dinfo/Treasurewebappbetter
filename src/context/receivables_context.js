@@ -3,6 +3,7 @@ import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const ReceivablesContext = createContext();
 const FOCUS_REFETCH_MIN_MS = 20000;
@@ -98,6 +99,9 @@ export const ReceivablesProvider = ({ children }) => {
   fetchReceivablesRef.current = fetchReceivables;
 
   useCompanyLiveEvents((event) => {
+    if (!chitPathNeeds().receivables) {
+      return;
+    }
     if (
       event?.action === "focus-refetch"
       && Date.now() - lastLoadedAtRef.current < FOCUS_REFETCH_MIN_MS
@@ -109,14 +113,22 @@ export const ReceivablesProvider = ({ children }) => {
 
   useEffect(() => {
     lastLoadedAtRef.current = 0;
-    if (!isAuthReady) return;
+    if (!isAuthReady) return undefined;
     if (!token) {
       const restoringSession = Boolean(localStorage.getItem("user") && localStorage.getItem("token"));
-      if (restoringSession) return;
+      if (restoringSession) return undefined;
       dispatch({ type: "FETCH_ERROR", payload: "Not signed in" });
-      return;
+      return undefined;
     }
-    fetchReceivables();
+
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().receivables) {
+        fetchReceivables();
+      }
+    };
+
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [isAuthReady, token, membershipId, fetchReceivables]);
 
   return (

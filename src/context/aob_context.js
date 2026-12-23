@@ -1,6 +1,7 @@
 import React, { createContext, useReducer, useContext, useEffect } from "react";
 import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const AobContext = createContext();
 
@@ -113,9 +114,14 @@ export const AobProvider = ({ children }) => {
 
   // Automatically fetch AOBs on mount or when user logs in
   useEffect(() => {
-    if (user?.results?.token) {
-      fetchAobs();
-    }
+    if (!user?.results?.token) return undefined;
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().aobs) {
+        fetchAobs();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user]);
 
   return (

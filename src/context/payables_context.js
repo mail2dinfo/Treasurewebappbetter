@@ -3,7 +3,7 @@ import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
-import { scheduleChitSecondaryFetch } from "../utils/chitFetchPriority";
+import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const PayablesContext = createContext();
 
@@ -62,14 +62,19 @@ export const PayablesProvider = ({ children }) => {
   fetchPayablesRef.current = fetchPayables;
 
   useCompanyLiveEvents(() => {
+    if (!chitPathNeeds().payables) return;
     fetchPayablesRef.current?.({ silent: true });
   }, Boolean(user?.results?.token));
 
   useEffect(() => {
     if (!user?.results?.token) return undefined;
-    return scheduleChitSecondaryFetch(() => {
-      fetchPayables();
-    });
+    const loadIfNeeded = () => {
+      if (chitPathNeeds().payables) {
+        fetchPayables();
+      }
+    };
+    loadIfNeeded();
+    return subscribeChitRoute(loadIfNeeded);
   }, [user, fetchPayables]);
 
   return (
