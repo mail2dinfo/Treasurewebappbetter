@@ -5,12 +5,23 @@ import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
 
 const ReceivablesContext = createContext();
+const FOCUS_REFETCH_MIN_MS = 20000;
 
 const initialState = {
   receivables: [],
   isLoading: true,
   hasLoaded: false,
   error: null,
+};
+
+const slimReceivableRow = (row) => {
+  if (!row || typeof row !== "object") return row;
+  if (!row.user_image_base64format) return row;
+  if (row.user_image_from_s3 || row.user_image) {
+    const { user_image_base64format, ...rest } = row;
+    return rest;
+  }
+  return row;
 };
 
 function receivablesReducer(state, action) {
@@ -32,54 +43,81 @@ function receivablesReducer(state, action) {
 }
 
 export const ReceivablesProvider = ({ children }) => {
-  const { user } = useUserContext();
+  const { user, isAuthReady } = useUserContext();
+  const token = user?.results?.token;
+  const membershipId = getChitCompanyMembershipId(user);
   const [state, dispatch] = useReducer(receivablesReducer, initialState);
+  const inflightRef = useRef(null);
+  const lastLoadedAtRef = useRef(0);
 
   const fetchReceivables = useCallback(async (options = {}) => {
-    if (!user?.results?.token) {
+    if (!token) {
       dispatch({ type: "FETCH_ERROR", payload: "Not signed in" });
       return;
     }
 
-    const membershipId = getChitCompanyMembershipId(user);
     if (!membershipId) {
       dispatch({ type: "FETCH_ERROR", payload: "Membership ID not found" });
       return;
     }
 
+    if (inflightRef.current) {
+      return inflightRef.current;
+    }
+
     if (!options.silent) {
       dispatch({ type: "FETCH_START" });
     }
-    try {
+
+    const request = (async () => {
+      try {
         const res = await fetch(`${API_BASE_URL}/receivables`, {
-        headers: {
-          Authorization: `Bearer ${user.results.token}`,
-        },
-      });
-      if (!res.ok) throw new Error("Failed to fetch receivables");
-      const data = await res.json();
-      dispatch({ type: "FETCH_SUCCESS", payload: data.results.receivablesResult || [] });
-    } catch (error) {
-      if (!options.silent) {
-        dispatch({ type: "FETCH_ERROR", payload: error.message });
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!res.ok) throw new Error("Failed to fetch receivables");
+        const data = await res.json();
+        const rows = (data.results.receivablesResult || []).map(slimReceivableRow);
+        lastLoadedAtRef.current = Date.now();
+        dispatch({ type: "FETCH_SUCCESS", payload: rows });
+      } catch (error) {
+        if (!options.silent) {
+          dispatch({ type: "FETCH_ERROR", payload: error.message });
+        }
+      } finally {
+        inflightRef.current = null;
       }
-    }
-  }, [user]);
+    })();
+
+    inflightRef.current = request;
+    return request;
+  }, [token, membershipId]);
 
   const fetchReceivablesRef = useRef(fetchReceivables);
   fetchReceivablesRef.current = fetchReceivables;
 
-  useCompanyLiveEvents(() => {
+  useCompanyLiveEvents((event) => {
+    if (
+      event?.action === "focus-refetch"
+      && Date.now() - lastLoadedAtRef.current < FOCUS_REFETCH_MIN_MS
+    ) {
+      return;
+    }
     fetchReceivablesRef.current?.({ silent: true });
-  }, Boolean(user?.results?.token));
+  }, Boolean(token));
 
   useEffect(() => {
-    if (user?.results?.token) {
-      fetchReceivables();
+    lastLoadedAtRef.current = 0;
+    if (!isAuthReady) return;
+    if (!token) {
+      const restoringSession = Boolean(localStorage.getItem("user") && localStorage.getItem("token"));
+      if (restoringSession) return;
+      dispatch({ type: "FETCH_ERROR", payload: "Not signed in" });
+      return;
     }
-  }, [user, fetchReceivables]);
-
- 
+    fetchReceivables();
+  }, [isAuthReady, token, membershipId, fetchReceivables]);
 
   return (
     <ReceivablesContext.Provider

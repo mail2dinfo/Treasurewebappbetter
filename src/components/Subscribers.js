@@ -202,7 +202,7 @@ const Subscribers = ({
 }) => {
   const history = useHistory();
   const { groupId } = useParams();
-  const { companySubscribers, isLoading } = useCompanySubscriberContext();
+  const { companySubscribers, isLoading, fetchCompanySubscribers } = useCompanySubscriberContext();
   const { fetchGroups, data: groupData, deleteGroupSubscriber } = useGroupDetailsContext();
   const { user } = useUserContext();
 
@@ -221,6 +221,12 @@ const Subscribers = ({
       fetchGroups(groupId, { silent: true });
     }
   }, [groupId, fetchGroups]);
+
+  useEffect(() => {
+    if (!companySubscribers || companySubscribers.length === 0) {
+      fetchCompanySubscribers();
+    }
+  }, []);
 
   const handleMultiStepSubscriber = () => {
     history.push(

@@ -3,6 +3,7 @@ import { useUserContext } from "./user_context";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import { useCompanyLiveEvents } from "./companyLiveEvents_context";
+import { scheduleChitSecondaryFetch } from "../utils/chitFetchPriority";
 
 const LedgerEntryContext = createContext();
 
@@ -141,9 +142,10 @@ export const LedgerEntryProvider = ({ children }) => {
   }, Boolean(user?.results?.token));
 
   useEffect(() => {
-    if (user?.results?.token) {
+    if (!user?.results?.token) return undefined;
+    return scheduleChitSecondaryFetch(() => {
       fetchLedgerEntries(filtersRef.current, { page: state.page, limit: state.limit });
-    }
+    });
   }, [user, state.page, state.limit, fetchLedgerEntries]);
 
   const addLedgerEntry = async (newEntry) => {

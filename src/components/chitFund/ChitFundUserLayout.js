@@ -72,10 +72,10 @@ const ChitFundUserLayout = () => {
                                         <LedgerAccountProvider>
                                             <LedgerEntryProvider>
                                                 <LedgerCategoryProvider>
-                                                <ReceivablesProvider>
                                                     <PayablesProvider>
                                                         <ProductProvider>
                                                             <BillingProvider appCode="CHIT_FUND" billingPath="/chit-fund/user/billing">
+                                                                <ReceivablesProvider>
                                                                 <BillingAppGuards>
                                                                 <div className="min-h-screen bg-gray-50">
                                                                     <Navbar />
@@ -151,10 +151,10 @@ const ChitFundUserLayout = () => {
                                                                     />
                                                                 </div>
                                                                 </BillingAppGuards>
+                                                                </ReceivablesProvider>
                                                             </BillingProvider>
                                                         </ProductProvider>
                                                     </PayablesProvider>
-                                                </ReceivablesProvider>
                                                 </LedgerCategoryProvider>
                                             </LedgerEntryProvider>
                                         </LedgerAccountProvider>

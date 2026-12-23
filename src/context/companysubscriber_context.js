@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useCallback, useEffect } from 'react';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { useUserContext } from './user_context';
+import { scheduleChitSecondaryFetch } from '../utils/chitFetchPriority';
 
 // 1. Create Context
 const CompanySubscriberContext = createContext(null);
@@ -99,10 +100,10 @@ export const CompanySubscriberProvider = ({ children }) => {
 
   // Automatically fetch subscribers when user is available
   useEffect(() => {
-    if (user?.results?.token && state.companySubscribers.length === 0) {
-      console.log('Auto-fetching subscribers for user:', user);
+    if (!(user?.results?.token && state.companySubscribers.length === 0)) return undefined;
+    return scheduleChitSecondaryFetch(() => {
       fetchCompanySubscribers();
-    }
+    });
   }, [user, fetchCompanySubscribers, state.companySubscribers.length]);
 
 

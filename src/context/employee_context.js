@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { useUserContext } from './user_context';
+import { scheduleChitSecondaryFetch } from '../utils/chitFetchPriority';
 
 const EmployeeContext = createContext();
 
@@ -115,7 +116,10 @@ export const EmployeeProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    if (user?.results?.token) fetchEmployees();
+    if (!user?.results?.token) return undefined;
+    return scheduleChitSecondaryFetch(() => {
+      fetchEmployees();
+    });
   }, [user]);
 
   return (

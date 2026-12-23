@@ -30,7 +30,11 @@ const ProductsPage = () => {
   const [, setEditingRowIndex] = useState(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Products are loaded automatically by the context when user logs in
+  useEffect(() => {
+    if (!products.length && !loading) {
+      loadProducts();
+    }
+  }, []);
 
   // Auto-select the most recently created/updated product after database refresh
   useEffect(() => {

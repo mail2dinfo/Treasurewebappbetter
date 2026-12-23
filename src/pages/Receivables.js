@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useReceivablesContext } from '../context/receivables_context';
 import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiCreditCard, FiGrid, FiList, FiRefreshCw, FiDownload, FiChevronUp, FiChevronDown } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import ReceivablePayementModal from '../components/ReceivablePayementModal';
 // BULK-RECEIVABLE-PAYMENT START — rollback: remove this import
 import ReceivableBulkPaymentModal from '../components/ReceivableBulkPaymentModal';
@@ -11,7 +10,6 @@ import ReceivableBulkPaymentModal from '../components/ReceivableBulkPaymentModal
 import { useAobContext } from '../context/aob_context';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import { useUserContext } from '../context/user_context';
-import Mypdf from '../components/PDF/Mypdf';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 import Loading from '../components/Loading';
 import LoadingBar from '../components/LoadingBar';
@@ -22,7 +20,7 @@ const Receivable = () => {
   const platform = usePlatformAccess();
   const enforceReceivableAccess = platform?.isAvailable && !platform.isOwner;
   const canPayReceivable = !enforceReceivableAccess || platform.hasPermission('chit_receivables_pay');
-  const { fetchReceivables, receivables, isLoading, hasLoaded } = useReceivablesContext();
+  const { fetchReceivables, receivables, isLoading, hasLoaded, error } = useReceivablesContext();
   const { user } = useUserContext();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedReceivable, setSelectedReceivable] = useState(null);
@@ -31,28 +29,15 @@ const Receivable = () => {
   // BULK-RECEIVABLE-PAYMENT END
   const [alertReceivable, setAlertReceivable] = useState(null);
   const [alertPreview, setAlertPreview] = useState(null);
-  const { aobs, fetchAobs } = useAobContext();
+  const { aobs } = useAobContext();
   const [viewMode, setViewMode] = useState('list');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
 
   // Advance 360° modal state
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [selectedAdvanceReceivable, setSelectedAdvanceReceivable] = useState(null);
-
-  useEffect(() => {
-    fetchReceivables();
-    fetchAobs();
-  }, []);
-
-  // Debug: Check if total_advance_balance is coming through
-  useEffect(() => {
-    if (receivables.length > 0) {
-      console.log('🔍 First receivable data:', receivables[0]);
-      console.log('🔍 total_advance_balance value:', receivables[0]?.total_advance_balance);
-      console.log('🔍 advance_transactions:', receivables[0]?.advance_transactions);
-    }
-  }, [receivables]);
   // Filter states
   const [groupFilter, setGroupFilter] = useState("");
   const [subscriberFilter, setSubscriberFilter] = useState("");
@@ -96,10 +81,10 @@ const Receivable = () => {
 
   const getUserImageSrc = (person) => {
     const candidates = [
-      person?.user_image_base64format,
       person?.user_image_from_s3,
       person?.user_image,
       person?.customer_image,
+      person?.user_image_base64format,
     ];
     return candidates.find(isValidUserImage) || null;
   };
@@ -123,6 +108,8 @@ const Receivable = () => {
           <img
             src={imageSrc}
             alt={person?.name || 'User'}
+            loading="lazy"
+            decoding="async"
             className={`${sizeClass} rounded-full object-cover ${borderClass}`}
             onError={(e) => {
               e.target.style.display = 'none';
@@ -162,7 +149,7 @@ const Receivable = () => {
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }, [receivables]);
 
-  const filteredReceivables = receivables.filter(({ group_name, group_id, name, area, aob, auct_date }) => {
+  const filteredReceivables = useMemo(() => receivables.filter(({ group_name, group_id, name, area, aob, auct_date }) => {
     const groupKey = String(group_id || group_name || '');
     const groupChipMatch = !selectedGroupId || groupKey === selectedGroupId;
     const groupSearchMatch = !groupFilter || (group_name || '').toLowerCase().includes(groupFilter.toLowerCase());
@@ -172,7 +159,7 @@ const Receivable = () => {
     const areaMatch = !areaFilter || areaValue.toLowerCase().includes(areaFilter.toLowerCase());
 
     return groupChipMatch && groupSearchMatch && subscriberMatch && auctionDateMatch && areaMatch;
-  });
+  }), [receivables, selectedGroupId, groupFilter, subscriberFilter, auctionDateFilter, areaFilter]);
 
   const toggleSort = (key) => {
     if (sortKey === key) {
@@ -233,7 +220,7 @@ const Receivable = () => {
     { title: 'Due', value: 'due' },
   ];
 
-  const pdfRows = useMemo(() => {
+  const buildPdfRows = () => {
     const rows = sortedReceivables.map((item) => ({
       name: item.name || '—',
       phone: item.phone || '—',
@@ -268,11 +255,44 @@ const Receivable = () => {
       });
     }
     return rows;
-  }, [sortedReceivables]);
+  };
 
   useEffect(() => {
     setCurrentPage(1);
   }, [groupFilter, subscriberFilter, auctionDateFilter, areaFilter, selectedGroupId, pageSize, sortKey, sortDir]);
+
+  const handleDownloadPdf = async () => {
+    const pdfRows = buildPdfRows();
+    if (!pdfRows.length || pdfDownloading) return;
+    setPdfDownloading(true);
+    try {
+      const [{ pdf }, { default: Mypdf }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('../components/PDF/Mypdf'),
+      ]);
+      const blob = await pdf(
+        <Mypdf
+          tableData={pdfRows}
+          tableHeaders={pdfHeaders}
+          heading="Receivables Outstanding"
+          companyData={user?.results?.userCompany || []}
+        />
+      ).toBlob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Receivables_${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error('Receivables PDF download failed:', error);
+      window.alert(error?.message || 'Could not download PDF. Please try again.');
+    } finally {
+      setPdfDownloading(false);
+    }
+  };
 
   const clearFilters = () => {
     setGroupFilter("");
@@ -933,13 +953,8 @@ const Receivable = () => {
     let totalCredit = 0;
     let totalDebit = 0;
 
-    // Debug: Log original transaction order
-    console.log('🔍 Receivables - Original transactions from backend (chronological order):', transactions);
-
     // Backend sends data in chronological order (oldest first), so we can use it directly
     const chronologicalTransactions = [...transactions];
-
-    console.log('🔍 Receivables - Using chronological order for calculation:', chronologicalTransactions);
 
     // Calculate running balance in chronological order and store with each transaction
     const transactionsWithBalance = chronologicalTransactions.map((tx, index) => {
@@ -952,8 +967,6 @@ const Receivable = () => {
         totalDebit += amount;
       }
 
-      console.log(`🔍 Receivables - Transaction ${index + 1}: ${tx.type} ₹${amount} → Running Balance: ₹${runningBalance}`);
-
       return {
         ...tx,
         runningBalance: runningBalance,
@@ -963,8 +976,6 @@ const Receivable = () => {
 
     // Reverse for display (newest first) while preserving running balance
     const displayTransactions = transactionsWithBalance.reverse();
-
-    console.log('🔍 Receivables - Final display transactions (newest first):', displayTransactions);
 
     return {
       transactions: displayTransactions,
@@ -982,6 +993,20 @@ const Receivable = () => {
       {isInitialLoad ? (
         <div className="flex items-center justify-center min-h-screen">
           <Loading label="Loading receivables..." />
+        </div>
+      ) : error && receivables.length === 0 ? (
+        <div className="max-w-7xl mx-auto w-full">
+          <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-12 text-center">
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">Could not load receivables</h3>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <button
+              type="button"
+              onClick={fetchReceivables}
+              className="px-6 py-2 bg-custom-red text-white rounded-lg hover:bg-red-600 transition-colors duration-200"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       ) : (
         <div className="max-w-7xl mx-auto w-full">
@@ -1020,28 +1045,16 @@ const Receivable = () => {
                   )}
                   {/* BULK-RECEIVABLE-PAYMENT END */}
                   {filteredReceivables.length > 0 && (
-                    <PDFDownloadLink
-                      document={
-                        <Mypdf
-                          tableData={pdfRows}
-                          tableHeaders={pdfHeaders}
-                          heading="Receivables Outstanding"
-                          companyData={user?.results?.userCompany || []}
-                        />
-                      }
-                      fileName={`Receivables_${new Date().toISOString().slice(0, 10)}.pdf`}
+                    <button
+                      type="button"
+                      onClick={handleDownloadPdf}
+                      disabled={pdfDownloading}
+                      className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-white text-custom-red rounded-lg hover:bg-red-50 transition-colors font-semibold disabled:opacity-50"
+                      title="Download PDF"
                     >
-                      {({ loading }) => (
-                        <button
-                          type="button"
-                          className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-white text-custom-red rounded-lg hover:bg-red-50 transition-colors font-semibold"
-                          title="Download PDF"
-                        >
-                          <FiDownload className="w-5 h-5" />
-                          <span className="hidden sm:inline">{loading ? 'Preparing…' : 'Download PDF'}</span>
-                        </button>
-                      )}
-                    </PDFDownloadLink>
+                      <FiDownload className="w-5 h-5" />
+                      <span className="hidden sm:inline">{pdfDownloading ? 'Preparing…' : 'Download PDF'}</span>
+                    </button>
                   )}
                   <div className="bg-white/20 rounded-lg px-3 sm:px-4 py-2 text-center ml-auto sm:ml-0">
                     <span className="text-white font-semibold text-base sm:text-lg">{receivables.length}</span>

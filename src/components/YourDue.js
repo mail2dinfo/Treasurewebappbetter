@@ -4,6 +4,7 @@ import { FaMoneyBillWave, FaCheckCircle, FaExclamationCircle, FaPlus, FaMinus } 
 import { PDFDownloadLink, pdf } from '@react-pdf/renderer';
 import AuctionWinnerReceiptPdf from '../components/PDF/AuctionWinnerReceiptPdf';
 import ReceivableReceitPdf from '../components/PDF/ReceivableReceitPdf';
+import YourDuePdf from '../components/PDF/YourDuePdf';
 import { useUserContext } from '../context/user_context';
 import { useGroupDetailsContext } from '../context/group_context';
 import { useHistory } from 'react-router-dom';
@@ -97,6 +98,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
     const [showScrollButton, setShowScrollButton] = useState(false);
     const [expandedRowIndex, setExpandedRowIndex] = useState(null);
     const [downloadingBillId, setDownloadingBillId] = useState(null);
+    const [downloadingYourDuePdf, setDownloadingYourDuePdf] = useState(false);
     const companyForPdf = Array.isArray(userCompany) ? userCompany[0] : userCompany;
     const groupInfo = groupData?.results || groupData || {};
     const groupStartRaw = groupInfo.startDate || groupInfo.start_date || '';
@@ -105,6 +107,15 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
         || endDateFromStartAndTenure(groupStartRaw, groupInfo.totalTenture || groupInfo.tenure)
         || 'N/A';
     const dueTotal = fullSubscriberCount(groupInfo.groupSubcriberResult || groupInfo.groupSubscriberResult || []);
+    const rowTotals = accountWiseData.reduce(
+        (acc, item) => {
+            acc.total += normalizeAmount(item.total_supposed_to_pay);
+            acc.paid += normalizeAmount(item.total_paid_amount);
+            acc.outstanding += normalizeAmount(item.total_outstanding_balance);
+            return acc;
+        },
+        { total: 0, paid: 0, outstanding: 0 }
+    );
     const payableDueNumbers = new Map(
         accountWiseData
             .map((row, index) => ({ row, index }))
@@ -120,6 +131,47 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
 
     const toggleExpandRow = (index) => {
         setExpandedRowIndex(expandedRowIndex === index ? null : index);
+    };
+
+    const groupNameForPdf = groupData?.results?.groupName || groupData?.groupName || 'N/A';
+    const groupAmountRaw = groupData?.results?.amount || groupData?.amount;
+    const groupAmountForPdf = groupAmountRaw != null && groupAmountRaw !== ''
+        ? `₹${Number(groupAmountRaw).toLocaleString('en-IN')}`
+        : 'N/A';
+
+    const handleDownloadYourDuePdf = async () => {
+        if (!accountWiseData.length || downloadingYourDuePdf) return;
+        setDownloadingYourDuePdf(true);
+        try {
+            const rows = accountWiseData.map((item, index) => ({
+                auct_date: formatDate(item.auct_date) || '—',
+                due_no: formatReceivableDueNo({
+                    due_number: payableDueNumbers.get(index),
+                    due_total: dueTotal,
+                }),
+                name: item.name || '—',
+                total: normalizeAmount(item.total_supposed_to_pay),
+                paid: normalizeAmount(item.total_paid_amount),
+                outstanding: normalizeAmount(item.total_outstanding_balance),
+            }));
+            const fileName = `YourDue_${safePdfFileName(groupNameForPdf)}_${new Date().toISOString().slice(0, 10)}.pdf`;
+            await downloadPdfDocument(
+                <YourDuePdf
+                    rows={rows}
+                    totals={rowTotals}
+                    groupName={groupNameForPdf}
+                    groupAmount={groupAmountForPdf}
+                    startDate={formattedGroupStart}
+                    companyData={companyForPdf}
+                />,
+                fileName
+            );
+        } catch (error) {
+            console.error('Your Due PDF download failed:', error);
+            window.alert(error?.message || 'Could not download Your Due PDF. Please try again.');
+        } finally {
+            setDownloadingYourDuePdf(false);
+        }
     };
 
     const handleDownloadBill = async (payment, name, formattedAuctionDate, groupName) => {
@@ -238,7 +290,15 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                 <span className="font-medium">Back</span>
                             </button>
                             <h1 className="text-3xl font-bold text-white text-center flex-1">Your Due</h1>
-                            <div className="w-24"></div> {/* Spacer for centering */}
+                            <button
+                                type="button"
+                                onClick={handleDownloadYourDuePdf}
+                                disabled={!accountWiseData.length || downloadingYourDuePdf}
+                                className="flex items-center gap-2 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all duration-300 border border-white/20 disabled:opacity-50"
+                            >
+                                <FiDownload className="w-5 h-5" />
+                                <span className="font-medium">{downloadingYourDuePdf ? 'Preparing...' : 'Download PDF'}</span>
+                            </button>
                         </div>
                     </div>
 
@@ -628,6 +688,38 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                 </div>
                             );
                         })}
+                        {accountWiseData.length > 0 && (
+                            <>
+                                <div className="hidden md:grid grid-cols-8 gap-4 px-6 py-4 text-sm bg-gray-50 font-semibold border-t-2 border-gray-200">
+                                    <div className="col-span-4 text-gray-900 flex items-center">Total</div>
+                                    <div className="font-bold text-custom-red">₹{rowTotals.total}</div>
+                                    <div className="font-medium text-green-600">₹{rowTotals.paid}</div>
+                                    <div className={`font-medium ${rowTotals.outstanding > 0 ? 'text-red-600' : 'text-gray-800'}`}>
+                                        ₹{rowTotals.outstanding}
+                                    </div>
+                                    <div />
+                                </div>
+                                <div className="md:hidden p-6 bg-gray-50 border-t-2 border-gray-200">
+                                    <p className="text-sm font-semibold text-gray-900 mb-3">Total</p>
+                                    <div className="grid grid-cols-2 gap-4 mb-4">
+                                        <div className="bg-blue-50 rounded-lg p-3">
+                                            <p className="text-xs text-blue-600 font-medium mb-1">Total Amount</p>
+                                            <p className="text-lg font-bold text-blue-800">₹{rowTotals.total}</p>
+                                        </div>
+                                        <div className="bg-green-50 rounded-lg p-3">
+                                            <p className="text-xs text-green-600 font-medium mb-1">Paid</p>
+                                            <p className="text-lg font-bold text-green-800">₹{rowTotals.paid}</p>
+                                        </div>
+                                    </div>
+                                    <div className="bg-red-50 rounded-lg p-3">
+                                        <p className="text-xs text-red-600 font-medium mb-1">Outstanding</p>
+                                        <p className={`text-lg font-bold ${rowTotals.outstanding > 0 ? 'text-red-800' : 'text-gray-800'}`}>
+                                            ₹{rowTotals.outstanding}
+                                        </p>
+                                    </div>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

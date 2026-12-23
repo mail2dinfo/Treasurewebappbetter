@@ -87,6 +87,9 @@ const ReceivablePayementModal = ({ isOpen, onClose, receivable, fetchReceivables
         };
 
         loadLatestReceivable();
+        if (!ledgerAccounts.length) {
+            fetchLedgerAccounts();
+        }
 
         return () => {
             cancelled = true;

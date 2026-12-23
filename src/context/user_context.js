@@ -18,6 +18,7 @@ export const useUserContext = () => {
 export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false); // session restore finished
   const [isLoading, setIsLoading] = useState(false);
   const [userRole, setUserRole] = useState(() => {
     const stored = localStorage.getItem('userRole');
@@ -91,6 +92,7 @@ export const UserProvider = ({ children }) => {
         clearAllAuthStorage();
       }
     }
+    setIsAuthReady(true);
   }, []);
 
   // Heartbeat while logged in (powers hours spent)
@@ -185,7 +187,7 @@ export const UserProvider = ({ children }) => {
   };
 
   return (
-    <UserContext.Provider value={{ user, isLoggedIn, isLoading, setIsLoading, login, logout, ...state, openSidebar, closeSidebar, updateUserCompany, userRole, updateUserRole, updateUserDetails }}>
+    <UserContext.Provider value={{ user, isLoggedIn, isAuthReady, isLoading, setIsLoading, login, logout, ...state, openSidebar, closeSidebar, updateUserCompany, userRole, updateUserRole, updateUserDetails }}>
       {children}
     </UserContext.Provider>
   );
