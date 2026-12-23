@@ -5,6 +5,7 @@ import { API_BASE_URL, readApiResponse } from '../../utils/apiConfig';
 import { useUserContext } from '../../context/user_context';
 import { usePayablesContext } from '../../context/payables_context';
 import { useReceivablesContext } from '../../context/receivables_context';
+import { useChitHomeContext } from '../../context/chitHome_context';
 import { usePlatformAccess } from '../../context/platformAccess_context';
 
 const money = (value) => Number(value || 0).toLocaleString('en-IN', {
@@ -16,6 +17,7 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
     const { user } = useUserContext();
     const { payables } = usePayablesContext();
     const { receivables, hasLoaded: receivablesLoaded, error: receivablesError } = useReceivablesContext();
+    const chitHome = useChitHomeContext();
     const platform = usePlatformAccess();
     const token = user?.results?.token;
     const canViewReceivables = platform.hasPermission('chit_home_view_receivable');
@@ -23,35 +25,64 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
     const canViewCollectorSummary = canViewReceivables
         && platform.hasAnyPermission(['chit_employee_add', 'chit_collector_edit', 'chit_employee_manage']);
     const [totalReceivable, setTotalReceivable] = useState(0);
+    const [totalPayable, setTotalPayable] = useState(0);
     const [collectorTotals, setCollectorTotals] = useState([]);
     const [isLoadingSummary, setIsLoadingSummary] = useState(showDashboard);
 
     useEffect(() => {
-        if (!showDashboard || !token || (!canViewReceivables && !canViewCollectorSummary)) {
+        if (!showDashboard || !token || (!canViewReceivables && !canViewPayables && !canViewCollectorSummary)) {
             setIsLoadingSummary(false);
             return;
         }
-        if (canViewReceivables && !receivablesLoaded) {
+        if (chitHome && !chitHome.unavailable && !chitHome.hasLoaded) {
             setIsLoadingSummary(true);
             return;
         }
+
         const loadSummary = async () => {
             setIsLoadingSummary(true);
             try {
-                if (canViewReceivables) {
-                    if (receivablesLoaded && !receivablesError) {
-                        setTotalReceivable((receivables || []).reduce(
-                            (sum, receivable) => sum + Number(receivable.rbdue || 0),
-                            0
-                        ));
-                    } else {
-                        const dashboardResponse = await fetch(`${API_BASE_URL}/dashboard`, {
-                            headers: { Authorization: `Bearer ${token}` },
-                        });
-                        const dashboardData = await readApiResponse(dashboardResponse);
-                        setTotalReceivable(Number(
-                            dashboardData?.results?.userMembershipTotalDue?.[0]?.due || 0
-                        ));
+                if (chitHome?.summary) {
+                    if (canViewReceivables) {
+                        setTotalReceivable(Number(chitHome.summary.receivableDue || 0));
+                    }
+                    if (canViewPayables) {
+                        setTotalPayable(Number(chitHome.summary.payableDue || 0));
+                    }
+                } else {
+                    if (canViewReceivables) {
+                        if (receivablesLoaded && !receivablesError) {
+                            setTotalReceivable((receivables || []).reduce(
+                                (sum, receivable) => sum + Number(receivable.rbdue || 0),
+                                0
+                            ));
+                        } else {
+                            const dashboardResponse = await fetch(`${API_BASE_URL}/dashboard`, {
+                                headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const dashboardData = await readApiResponse(dashboardResponse);
+                            setTotalReceivable(Number(
+                                dashboardData?.results?.userMembershipTotalDue?.[0]?.due || 0
+                            ));
+                        }
+                    }
+                    if (canViewPayables) {
+                        if ((payables || []).length) {
+                            setTotalPayable((payables || []).reduce(
+                                (sum, payable) => sum + Number(payable.pbdue || 0),
+                                0
+                            ));
+                        } else {
+                            const payablesResponse = await fetch(`${API_BASE_URL}/payables`, {
+                                headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const payablesData = await readApiResponse(payablesResponse);
+                            const payableRows = payablesData?.results?.payablesResult || [];
+                            setTotalPayable(payableRows.reduce(
+                                (sum, payable) => sum + Number(payable.pbdue || 0),
+                                0
+                            ));
+                        }
                     }
                 }
 
@@ -86,39 +117,6 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
                     (employee) => String(employee.role || '').toUpperCase() === 'COLLECTOR'
                 );
 
-                if (receivablesLoaded && !receivablesError) {
-                    const totals = await Promise.all(collectors.map(async (collector) => {
-                        try {
-                            const response = await fetch(`${API_BASE_URL}/collector-area/${collector.id}`, {
-                                headers: { Authorization: `Bearer ${token}` },
-                            });
-                            const data = await readApiResponse(response);
-                            const areaNames = new Set(
-                                (data?.results?.assignedAreas || []).map((area) => area.aob).filter(Boolean)
-                            );
-                            const matched = (receivables || []).filter((receivable) => areaNames.has(receivable.aob));
-                            return {
-                                id: collector.id,
-                                name: collector.name || 'Collector',
-                                amount: matched.reduce(
-                                    (sum, receivable) => sum + Number(receivable.rbdue || 0),
-                                    0
-                                ),
-                                subscriberCount: matched.length,
-                            };
-                        } catch (error) {
-                            return {
-                                id: collector.id,
-                                name: collector.name || 'Collector',
-                                amount: 0,
-                                subscriberCount: 0,
-                            };
-                        }
-                    }));
-                    setCollectorTotals(totals.sort((left, right) => right.amount - left.amount));
-                    return;
-                }
-
                 const totals = await Promise.all(collectors.map(async (collector) => {
                     try {
                         const response = await fetch(`${API_BASE_URL}/collector-area/${collector.id}/receivables`, {
@@ -147,18 +145,27 @@ const ChitFundManagerHome = ({ showDashboard = true }) => {
                 setCollectorTotals(totals.sort((left, right) => right.amount - left.amount));
             } catch (error) {
                 setTotalReceivable(0);
+                setTotalPayable(0);
                 setCollectorTotals([]);
             } finally {
                 setIsLoadingSummary(false);
             }
         };
         loadSummary();
-    }, [showDashboard, token, canViewReceivables, canViewCollectorSummary, receivables, receivablesLoaded, receivablesError]);
-
-    const totalPayable = (payables || []).reduce(
-        (sum, payable) => sum + Number(payable.pbdue || 0),
-        0
-    );
+    }, [
+        showDashboard,
+        token,
+        canViewReceivables,
+        canViewPayables,
+        canViewCollectorSummary,
+        receivables,
+        receivablesLoaded,
+        receivablesError,
+        payables,
+        chitHome?.summary,
+        chitHome?.unavailable,
+        chitHome?.hasLoaded,
+    ]);
 
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">

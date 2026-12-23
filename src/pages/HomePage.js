@@ -373,6 +373,7 @@ import { useHistory } from 'react-router-dom';
 import GroupDataInNavbar from '../components/GroupDataInNavbar';
 import { useUserContext } from '../context/user_context';
 import { useGroupsDetailsContext } from "../context/groups_context";
+import { useChitHomeContext } from "../context/chitHome_context";
 import { FiPlus, FiSearch } from 'react-icons/fi';
 import '../style/home.css';
 import Loading from '../components/Loading';
@@ -394,12 +395,26 @@ const HomePage = ({
   const [pageSize, setPageSize] = useState(10);
   const { user } = useUserContext();
   const { state, fetchAllGroups } = useGroupsDetailsContext();
-  const { groups, premium, isLoading } = state;
+  const chitHome = useChitHomeContext();
+  const bootstrapGroups = !groupsOnly ? chitHome?.groupsPayload?.groups : null;
+  const groups = Array.isArray(bootstrapGroups) ? bootstrapGroups : state.groups;
+  const premium = !groupsOnly && chitHome?.groupsPayload
+    ? chitHome.groupsPayload.earnedPremium
+    : state.premium;
+  const signedIn = Boolean(user?.results?.token);
+  const isLoading = !signedIn
+    ? false
+    : groupsOnly || chitHome?.unavailable || !chitHome
+      ? state.isLoading
+      : !chitHome.hasLoaded;
 
   useEffect(() => {
-    fetchAllGroups();
+    if (!signedIn) return;
+    if (groupsOnly || !chitHome || chitHome.unavailable) {
+      fetchAllGroups();
+    }
     // Only re-fetch when the auth session changes — not on every user object identity change.
-  }, [user?.results?.token]);
+  }, [signedIn, groupsOnly, chitHome?.unavailable]);
 
   const handleStartGroup = () => {
     history.push(`${basePath}/startagroup`);

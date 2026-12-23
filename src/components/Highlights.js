@@ -5,6 +5,7 @@ import { useCompanySubscriberContext } from '../context/companysubscriber_contex
 import { usePayablesContext } from '../context/payables_context';
 import { useHistory, Link } from 'react-router-dom';
 import { useReceivablesContext } from '../context/receivables_context';
+import { useChitHomeContext } from '../context/chitHome_context';
 import { Users, UserPlus, ArrowRight, Plus, Calendar, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 
 const Highlights = ({ groups, premium }) => {
@@ -14,8 +15,12 @@ const Highlights = ({ groups, premium }) => {
   const { companySubscribers } = useCompanySubscriberContext();
 
   const [membershipId, setMembershipId] = useState('');
-  const { receivables } = useReceivablesContext();
-  const { payables } = usePayablesContext();
+  const { receivables, fetchReceivables } = useReceivablesContext();
+  const { payables, fetchPayables } = usePayablesContext();
+  const { fetchCompanySubscribers } = useCompanySubscriberContext();
+  const { fetchLedgerAccounts } = useLedgerAccountContext();
+  const chitHome = useChitHomeContext();
+  const homeSummary = chitHome?.summary;
 
   useEffect(() => {
     if (user?.results?.userAccounts && user.results.userAccounts.length > 0) {
@@ -36,19 +41,37 @@ const Highlights = ({ groups, premium }) => {
   const goToReceivables = () => history.push('/chit-fund/user/receivables');
   const goToPayables = () => history.push('/chit-fund/user/payables');
 
-  const totalCurrentBalance = Array.isArray(ledgerAccounts)
-    ? ledgerAccounts.reduce((sum, acc) => sum + (parseFloat(acc.current_balance) || 0), 0)
-    : 0;
+  useEffect(() => {
+    if (!chitHome?.unavailable) return;
+    fetchReceivables?.();
+    fetchPayables?.();
+    fetchCompanySubscribers?.();
+    fetchLedgerAccounts?.();
+  }, [chitHome?.unavailable, fetchReceivables, fetchPayables, fetchCompanySubscribers, fetchLedgerAccounts]);
+
+  const totalCurrentBalance = homeSummary
+    ? Number(homeSummary.ledgerBalance || 0)
+    : (Array.isArray(ledgerAccounts)
+      ? ledgerAccounts.reduce((sum, acc) => sum + (parseFloat(acc.current_balance) || 0), 0)
+      : 0);
+
+  const subscriberCount = homeSummary
+    ? Number(homeSummary.subscriberCount || 0)
+    : (companySubscribers?.length || 0);
 
   // ✅ Sum of rbdue values from receivables
-  const totalRbDue = Array.isArray(receivables)
-    ? receivables.reduce((sum, item) => sum + (parseFloat(item.rbdue) || 0), 0)
-    : 0;
+  const totalRbDue = homeSummary
+    ? Number(homeSummary.receivableDue || 0)
+    : (Array.isArray(receivables)
+      ? receivables.reduce((sum, item) => sum + (parseFloat(item.rbdue) || 0), 0)
+      : 0);
 
   // ✅ Sum of rbdue values from payables
-  const totalPyDue = Array.isArray(payables)
-    ? payables.reduce((sum, item) => sum + (parseFloat(item.pbdue) || 0), 0)
-    : 0;
+  const totalPyDue = homeSummary
+    ? Number(homeSummary.payableDue || 0)
+    : (Array.isArray(payables)
+      ? payables.reduce((sum, item) => sum + (parseFloat(item.pbdue) || 0), 0)
+      : 0);
 
   const formatCurrency = (value) => {
     return `₹${value.toLocaleString('en-IN')}`;
@@ -89,7 +112,7 @@ const Highlights = ({ groups, premium }) => {
             <div className="relative w-32 h-32 mx-auto bg-gradient-to-br from-purple-50 to-purple-100 border border-purple-200 rounded-2xl flex flex-col items-center justify-center mb-3 hover:from-purple-100 hover:to-purple-200 transition-all duration-200 shadow-sm">
               <Link to={{ pathname: '/subscribers', state: { companySubscribers } }} className="flex items-center gap-2 mb-1 hover:text-purple-600 transition-colors duration-200">
                 <UserPlus size={20} className="text-purple-600" />
-                <span className="text-2xl font-bold text-gray-800">{companySubscribers.length}</span>
+                <span className="text-2xl font-bold text-gray-800">{subscriberCount}</span>
               </Link>
               <button
                 className="absolute -bottom-2 -right-2 w-8 h-8 bg-custom-red text-white rounded-full flex items-center justify-center hover:bg-red-700 transition-colors duration-200 shadow-lg"

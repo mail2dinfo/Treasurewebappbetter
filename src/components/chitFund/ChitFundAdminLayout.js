@@ -12,7 +12,7 @@ import { DashboardProvider } from '../../context/dashboard_context';
 import { GroupsDetailsProvider } from '../../context/groups_context';
 import { GroupDetailsProvider } from '../../context/group_context';
 import { CompanySubscriberProvider } from '../../context/companysubscriber_context';
-import { LedgerAccountProvider } from '../../context/ledgerAccount_context';
+import { ChitHomeProvider } from '../../context/chitHome_context';
 import { CompanyLiveEventsProvider } from '../../context/companyLiveEvents_context';
 import { LedgerEntryProvider } from '../../context/ledgerEntry_context';
 import { LedgerCategoryProvider } from '../../context/ledgerCategory_context';
@@ -55,13 +55,13 @@ const ChitFundAdminLayout = () => {
                                 <GroupDetailsProvider>
                                     <CompanySubscriberProvider>
                                         <CompanyLiveEventsProvider>
-                                        <LedgerAccountProvider>
                                             <LedgerEntryProvider>
                                                 <LedgerCategoryProvider>
                                                 <ReceivablesProvider>
                                                     <PayablesProvider>
                                                         <ProductProvider>
                                                             <BillingProvider appCode="CHIT_FUND" billingPath="/chit-fund/admin/billing">
+                                                                <ChitHomeProvider>
                                                                 <BillingAppGuards>
                                                                 <div className="min-h-screen bg-gray-50">
                                                                     <Navbar />
@@ -101,13 +101,13 @@ const ChitFundAdminLayout = () => {
                                                                     />
                                                                 </div>
                                                                 </BillingAppGuards>
+                                                                </ChitHomeProvider>
                                                             </BillingProvider>
                                                         </ProductProvider>
                                                     </PayablesProvider>
                                                 </ReceivablesProvider>
                                                 </LedgerCategoryProvider>
                                             </LedgerEntryProvider>
-                                        </LedgerAccountProvider>
                                         </CompanyLiveEventsProvider>
                                     </CompanySubscriberProvider>
                                 </GroupDetailsProvider>

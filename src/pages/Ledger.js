@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { PDFDownloadLink } from "@react-pdf/renderer";
 import { FiDownload, FiPlus } from "react-icons/fi";
 import LedgerTable from "../components/LedgerTable";
 import AddEntryModal from "../components/AddEntryModal";
 import FilterBar from "../components/FilterBar";
 import LedgerHeader from "../components/LedgerHeader";
 import AddAccountModal from "../components/AddAccountModal";
-import Mypdf from "../components/PDF/Mypdf";
 import "../style/ledger.css";
+import { downloadReactPdf } from "../utils/lazyPdf";
 import { useLedgerAccountContext } from "../context/ledgerAccount_context";
 import { useLedgerEntryContext } from "../context/ledgerEntry_context";
 import { useLedgerCategoryContext } from "../context/ledgerCategory_context";
@@ -245,23 +244,24 @@ const LedgerPage = () => {
                 <FiDownload /> CSV
               </button>
               {pdfRows.length > 0 && (
-                <PDFDownloadLink
-                  document={
-                    <Mypdf
-                      tableData={pdfRows}
-                      tableHeaders={pdfHeaders}
-                      heading="Ledger Entries"
-                      companyData={user?.results?.userCompany || []}
-                    />
-                  }
-                  fileName={`Ledger_${new Date().toISOString().slice(0, 10)}.pdf`}
+                <button
+                  type="button"
+                  className="ledger-btn ledger-btn-ghost"
+                  onClick={async () => {
+                    const { default: Mypdf } = await import("../components/PDF/Mypdf");
+                    await downloadReactPdf(
+                      <Mypdf
+                        tableData={pdfRows}
+                        tableHeaders={pdfHeaders}
+                        heading="Ledger Entries"
+                        companyData={user?.results?.userCompany || []}
+                      />,
+                      `Ledger_${new Date().toISOString().slice(0, 10)}.pdf`
+                    );
+                  }}
                 >
-                  {({ loading }) => (
-                    <button type="button" className="ledger-btn ledger-btn-ghost">
-                      <FiDownload /> {loading ? "Preparing PDF…" : "PDF"}
-                    </button>
-                  )}
-                </PDFDownloadLink>
+                  <FiDownload /> PDF
+                </button>
               )}
             </div>
           </div>

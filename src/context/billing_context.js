@@ -33,6 +33,14 @@ function billingReducer(state, action) {
                 isRefreshing: state.hasLoaded,
                 error: null,
             };
+        case 'ACCESS_READY':
+            return {
+                ...state,
+                isLoading: false,
+                isRefreshing: false,
+                hasLoaded: true,
+                access: action.payload ?? state.access,
+            };
         case 'FETCH_SUBSCRIPTION_SUCCESS':
             return {
                 ...state,
@@ -209,12 +217,23 @@ export const BillingProvider = ({
     const bootstrapBilling = async () => {
         dispatch({ type: 'FETCH_START' });
         try {
-            await ensureAppSubscription();
-            await Promise.all([
-                fetchCurrentSubscription({ silent: true }),
-                fetchPaymentHistory({ silent: true }),
-                fetchAvailablePlans(),
-            ]);
+            const ensureResult = await ensureAppSubscription();
+            if (!ensureResult?.success) {
+                await Promise.all([
+                    fetchCurrentSubscription({ silent: true }),
+                    fetchPaymentHistory({ silent: true }),
+                    fetchAvailablePlans(),
+                ]);
+                return;
+            }
+            dispatch({ type: 'ACCESS_READY', payload: ensureResult?.access || null });
+            if (
+                ensureResult?.access?.needs_paywall
+                || ensureResult?.access?.has_outstanding
+                || !ensureResult?.access?.outstanding_cycles
+            ) {
+                await fetchPaymentHistory({ silent: true });
+            }
         } catch (error) {
             dispatch({ type: 'FETCH_ERROR', payload: error.message || 'Failed to load billing' });
         }

@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { FiDollarSign, FiUsers, FiTrendingUp, FiArrowLeft, FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiCreditCard, FiRefreshCw, FiGrid, FiList, FiDownload } from 'react-icons/fi';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import { useCollector } from '../../context/CollectorProvider';
 import { useCollectorLedger } from '../../context/CollectorLedgerContext';
 import CollectorPaymentModal from '../../components/collector/CollectorPaymentModal';
 import { usePlatformAccess } from '../../context/platformAccess_context';
-import Mypdf from '../../components/PDF/Mypdf';
 import { formatReceivableDueNo } from '../../utils/formatReceivableDueNo';
 import Loading from '../../components/Loading';
+import { downloadReactPdf } from '../../utils/lazyPdf';
+import { fetchAdvanceTransactions } from '../../utils/advanceTransactionsApi';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -240,9 +240,23 @@ const CollectorReceivables = () => {
     };
 
     // Advance 360° modal handlers
-    const handleOpenAdvanceModal = (receivable) => {
+    const handleOpenAdvanceModal = async (receivable) => {
         setSelectedAdvanceReceivable(receivable);
         setShowAdvanceModal(true);
+        if (receivable?.advance_transactions?.length) return;
+        const token = user?.token || user?.results?.token;
+        const rows = await fetchAdvanceTransactions({
+            token,
+            groupId: receivable?.group_id,
+            groupSubscriberId: receivable?.group_subscriber_id,
+        });
+        if (Array.isArray(rows)) {
+            setSelectedAdvanceReceivable((current) => (
+                current && String(current.id) === String(receivable.id)
+                    ? { ...current, advance_transactions: rows }
+                    : current
+            ));
+        }
     };
 
     const handleCloseAdvanceModal = () => {
@@ -376,28 +390,26 @@ const CollectorReceivables = () => {
     const renderPdfDownload = (tableData, heading, filePrefix) => {
         if (!tableData.length) return null;
         return (
-            <PDFDownloadLink
-                document={
-                    <Mypdf
-                        tableData={tableData}
-                        tableHeaders={pdfHeaders}
-                        heading={heading}
-                        companyData={companyData}
-                    />
-                }
-                fileName={`${filePrefix}_${new Date().toISOString().slice(0, 10)}.pdf`}
+            <button
+                type="button"
+                className="flex items-center gap-2 px-4 py-2 bg-white text-red-700 rounded-lg hover:bg-red-50 transition-colors font-semibold"
+                title="Download PDF"
+                onClick={async () => {
+                    const { default: Mypdf } = await import('../../components/PDF/Mypdf');
+                    await downloadReactPdf(
+                        <Mypdf
+                            tableData={tableData}
+                            tableHeaders={pdfHeaders}
+                            heading={heading}
+                            companyData={companyData}
+                        />,
+                        `${filePrefix}_${new Date().toISOString().slice(0, 10)}.pdf`
+                    );
+                }}
             >
-                {({ loading }) => (
-                    <button
-                        type="button"
-                        className="flex items-center gap-2 px-4 py-2 bg-white text-red-700 rounded-lg hover:bg-red-50 transition-colors font-semibold"
-                        title="Download PDF"
-                    >
-                        <FiDownload className="w-5 h-5" />
-                        <span className="hidden md:inline">{loading ? 'Preparing…' : 'Download PDF'}</span>
-                    </button>
-                )}
-            </PDFDownloadLink>
+                <FiDownload className="w-5 h-5" />
+                <span className="hidden md:inline">Download PDF</span>
+            </button>
         );
     };
 

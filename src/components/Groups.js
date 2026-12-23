@@ -3,10 +3,9 @@ import styled from 'styled-components';
 import GroupDetailsCard from './GroupDetailsCard';
 import GroupsAccounts from './GroupsAccounts';
 //To generate PDF need 3 imports
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import { FiDownload } from 'react-icons/fi';
-import GroupAccountsPdf from '../components/PDF/GroupAccountsPdf';
 import { useUserContext } from '../context/user_context';
+import { downloadReactPdf } from '../utils/lazyPdf';
 
 const Groups = ({ data, groupId, onRefresh }) => {
   const { user } = useUserContext();
@@ -53,26 +52,23 @@ const Groups = ({ data, groupId, onRefresh }) => {
     <Wrapper>
       <div>
         <div className="flex justify-end gap-4 mb-6">
-          <PDFDownloadLink
-            document={
-              <GroupAccountsPdf
-                data={data}
-                companyData={userCompany}
-              />
-            }
-            fileName={`GroupAccounts_${new Date().toISOString().slice(0, 10)}.pdf`}
+          <button
+            type="button"
+            className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow-md flex items-center gap-2 transition-colors duration-200"
+            onClick={async () => {
+              const { default: GroupAccountsPdf } = await import('../components/PDF/GroupAccountsPdf');
+              await downloadReactPdf(
+                <GroupAccountsPdf
+                  data={data}
+                  companyData={userCompany}
+                />,
+                `GroupAccounts_${new Date().toISOString().slice(0, 10)}.pdf`
+              );
+            }}
           >
-            {({ loading }) =>
-              loading ? (
-                'Loading document...'
-              ) : (
-                <button className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow-md flex items-center gap-2 transition-colors duration-200">
-                  <FiDownload size={16} />
-                  Download PDF
-                </button>
-              )
-            }
-          </PDFDownloadLink>
+            <FiDownload size={16} />
+            Download PDF
+          </button>
         </div>
         <GroupsAccounts
           groupTransactionInfo={groupTransactionInfo}

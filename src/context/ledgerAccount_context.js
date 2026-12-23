@@ -71,6 +71,7 @@ export const LedgerAccountProvider = ({ children }) => {
       });
       const data = await readApiResponse(res);
       dispatch({ type: "FETCH_SUCCESS", payload: data.results || [] });
+      hasLoadedRef.current = true;
       return { success: true, results: data.results || [] };
     } catch (error) {
       if (!options.silent) {
@@ -82,6 +83,7 @@ export const LedgerAccountProvider = ({ children }) => {
 
   const fetchLedgerAccountsRef = useRef(fetchLedgerAccounts);
   fetchLedgerAccountsRef.current = fetchLedgerAccounts;
+  const hasLoadedRef = useRef(false);
 
   useCompanyLiveEvents(() => {
     if (!chitPathNeeds().ledgerAccounts) return;
@@ -92,7 +94,7 @@ export const LedgerAccountProvider = ({ children }) => {
     if (!user?.results?.token) return undefined;
     const loadIfNeeded = () => {
       const path = window.location.pathname;
-      if (!path.includes("/chit-fund/") || chitPathNeeds(path).ledgerAccounts) {
+      if (path.includes("/chit-fund/") && chitPathNeeds(path).ledgerAccounts && !hasLoadedRef.current) {
         fetchLedgerAccounts();
       }
     };

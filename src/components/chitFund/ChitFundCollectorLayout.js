@@ -1,16 +1,18 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route, Redirect } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { CollectorProvider, useCollector } from '../../context/CollectorProvider';
 import { CollectorLedgerProvider } from '../../context/CollectorLedgerContext';
 import { CollectorGroupsProvider } from '../../context/CollectorGroupsContext';
 import CollectorHeader from '../collector/CollectorHeader';
-import CollectorLogin from '../../pages/collector/CollectorLogin';
-import CollectorReceivables from '../../pages/collector/CollectorReceivables';
-import CollectorDashboard from '../../pages/collector/CollectorDashboard';
-import CollectorAdvanceHistory from '../../pages/collector/CollectorAdvanceHistory';
+import Loading from '../Loading';
 import 'react-toastify/dist/ReactToastify.css';
 import { usePlatformAccess, staffHasAppRole } from '../../context/platformAccess_context';
+
+const CollectorLogin = lazy(() => import('../../pages/collector/CollectorLogin'));
+const CollectorReceivables = lazy(() => import('../../pages/collector/CollectorReceivables'));
+const CollectorDashboard = lazy(() => import('../../pages/collector/CollectorDashboard'));
+const CollectorAdvanceHistory = lazy(() => import('../../pages/collector/CollectorAdvanceHistory'));
 
 // Protected Route Component
 const ProtectedRoute = ({ children, requiredFeature }) => {
@@ -61,6 +63,7 @@ const ChitFundCollectorLayout = () => {
             <CollectorLedgerProvider>
                 <CollectorGroupsProvider>
                     <div className="min-h-screen bg-gray-50">
+                        <Suspense fallback={<Loading label="Loading..." />}>
                         <Switch>
                             {/* Login Route - Must come first */}
                             <Route path="/chit-fund/collector/login" component={CollectorLogin} />
@@ -94,6 +97,7 @@ const ChitFundCollectorLayout = () => {
                             {/* Default redirect for /chit-fund/collector */}
                             <Redirect from="/chit-fund/collector" to="/login" />
                         </Switch>
+                        </Suspense>
 
                         <ToastContainer
                             position="top-right"

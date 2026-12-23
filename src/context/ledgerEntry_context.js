@@ -6,6 +6,7 @@ import { useCompanyLiveEvents } from "./companyLiveEvents_context";
 import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const LedgerEntryContext = createContext();
+const FOCUS_REFETCH_MIN_MS = 20000;
 
 const initialState = {
   ledgerEntries: [],
@@ -71,6 +72,7 @@ export const LedgerEntryProvider = ({ children }) => {
   limitRef.current = state.limit;
 
   const fetchGenRef = useRef(0);
+  const lastLoadedAtRef = useRef(0);
 
   const fetchLedgerEntries = useCallback(async (filters = filtersRef.current, options = {}) => {
     if (!user?.results?.token) return;
@@ -116,6 +118,7 @@ export const LedgerEntryProvider = ({ children }) => {
       if (!res.ok) throw new Error("Failed to fetch ledger entries");
       const data = await res.json();
       if (gen !== fetchGenRef.current) return;
+      lastLoadedAtRef.current = Date.now();
       const normalized = normalizeEntriesPayload(data);
 
       dispatch({
@@ -133,8 +136,14 @@ export const LedgerEntryProvider = ({ children }) => {
   const fetchLedgerEntriesRef = useRef(fetchLedgerEntries);
   fetchLedgerEntriesRef.current = fetchLedgerEntries;
 
-  useCompanyLiveEvents(() => {
+  useCompanyLiveEvents((event) => {
     if (!chitPathNeeds().ledgerEntries) return;
+    if (
+      event?.action === "focus-refetch"
+      && Date.now() - lastLoadedAtRef.current < FOCUS_REFETCH_MIN_MS
+    ) {
+      return;
+    }
     fetchLedgerEntriesRef.current?.(filtersRef.current, {
       silent: true,
       page: pageRef.current,

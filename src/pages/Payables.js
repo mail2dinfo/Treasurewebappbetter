@@ -48,7 +48,6 @@ const Payables = () => {
   const [selectedGroupId, setSelectedGroupId] = useState("");
 
   useEffect(() => {
-    fetchPayables();
     fetchAobs();
   }, []);
 

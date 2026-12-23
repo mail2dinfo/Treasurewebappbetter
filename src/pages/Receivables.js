@@ -13,6 +13,7 @@ import { useUserContext } from '../context/user_context';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 import Loading from '../components/Loading';
 import LoadingBar from '../components/LoadingBar';
+import { fetchAdvanceTransactions } from '../utils/advanceTransactionsApi';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 1000];
 
@@ -936,9 +937,22 @@ const Receivable = () => {
   };
 
 
-  const handleOpenAdvanceModal = (receivable) => {
+  const handleOpenAdvanceModal = async (receivable) => {
     setSelectedAdvanceReceivable(receivable);
     setShowAdvanceModal(true);
+    if (receivable?.advance_transactions?.length) return;
+    const rows = await fetchAdvanceTransactions({
+      token: user?.results?.token,
+      groupId: receivable?.group_id,
+      groupSubscriberId: receivable?.group_subscriber_id,
+    });
+    if (Array.isArray(rows)) {
+      setSelectedAdvanceReceivable((current) => (
+        current && String(current.id) === String(receivable.id)
+          ? { ...current, advance_transactions: rows }
+          : current
+      ));
+    }
   };
 
   const handleCloseAdvanceModal = () => {

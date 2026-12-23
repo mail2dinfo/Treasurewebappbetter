@@ -38,6 +38,13 @@ function receivablesReducer(state, action) {
       };
     case "FETCH_ERROR":
       return { ...state, isLoading: false, hasLoaded: true, error: action.payload };
+    case "PATCH_RECEIVABLE":
+      return {
+        ...state,
+        receivables: (state.receivables || []).map((row) =>
+          String(row.id) === String(action.payload?.id) ? { ...row, ...action.payload } : row
+        ),
+      };
     default:
       return state;
   }
@@ -122,7 +129,7 @@ export const ReceivablesProvider = ({ children }) => {
     }
 
     const loadIfNeeded = () => {
-      if (chitPathNeeds().receivables) {
+      if (chitPathNeeds().receivables && !lastLoadedAtRef.current) {
         fetchReceivables();
       }
     };
@@ -138,7 +145,11 @@ export const ReceivablesProvider = ({ children }) => {
         isLoading: state.isLoading,
         hasLoaded: state.hasLoaded,
         error: state.error,
-        fetchReceivables
+        fetchReceivables,
+        patchReceivable: (nextRow) => {
+          if (!nextRow?.id) return;
+          dispatch({ type: "PATCH_RECEIVABLE", payload: nextRow });
+        },
       }}
     >
       {children}

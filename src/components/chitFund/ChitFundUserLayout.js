@@ -13,7 +13,6 @@ import { DashboardProvider } from '../../context/dashboard_context';
 import { GroupsDetailsProvider } from '../../context/groups_context';
 import { GroupDetailsProvider } from '../../context/group_context';
 import { CompanySubscriberProvider } from '../../context/companysubscriber_context';
-import { LedgerAccountProvider } from '../../context/ledgerAccount_context';
 import { CompanyLiveEventsProvider } from '../../context/companyLiveEvents_context';
 import { LedgerEntryProvider } from '../../context/ledgerEntry_context';
 import { LedgerCategoryProvider } from '../../context/ledgerCategory_context';
@@ -21,6 +20,7 @@ import { ReceivablesProvider } from '../../context/receivables_context';
 import { PayablesProvider } from '../../context/payables_context';
 import { ProductProvider } from '../../context/product_context';
 import { BillingProvider } from '../../context/billing_context';
+import { ChitHomeProvider } from '../../context/chitHome_context';
 import BillingAppGuards from '../BillingAppGuards';
 import ChitFundRouteSync from './ChitFundRouteSync';
 
@@ -70,12 +70,12 @@ const ChitFundUserLayout = () => {
                                 <GroupDetailsProvider>
                                     <CompanySubscriberProvider>
                                         <CompanyLiveEventsProvider>
-                                        <LedgerAccountProvider>
                                             <LedgerEntryProvider>
                                                 <LedgerCategoryProvider>
                                                     <PayablesProvider>
                                                         <ProductProvider>
                                                             <BillingProvider appCode="CHIT_FUND" billingPath="/chit-fund/user/billing">
+                                                                <ChitHomeProvider>
                                                                 <ReceivablesProvider>
                                                                 <BillingAppGuards>
                                                                 <div className="min-h-screen bg-gray-50">
@@ -156,12 +156,12 @@ const ChitFundUserLayout = () => {
                                                                 </div>
                                                                 </BillingAppGuards>
                                                                 </ReceivablesProvider>
+                                                                </ChitHomeProvider>
                                                             </BillingProvider>
                                                         </ProductProvider>
                                                     </PayablesProvider>
                                                 </LedgerCategoryProvider>
                                             </LedgerEntryProvider>
-                                        </LedgerAccountProvider>
                                         </CompanyLiveEventsProvider>
                                     </CompanySubscriberProvider>
                                 </GroupDetailsProvider>

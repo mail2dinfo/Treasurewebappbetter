@@ -106,16 +106,21 @@ export const UserProvider = ({ children }) => {
     }
 
     const token = user.results.token;
-    sendSessionHeartbeat(token);
-    heartbeatRef.current = setInterval(() => {
-      sendSessionHeartbeat(token);
-    }, HEARTBEAT_MS);
+    const beatIfVisible = () => {
+      if (document.visibilityState === 'visible') {
+        sendSessionHeartbeat(token);
+      }
+    };
+    beatIfVisible();
+    heartbeatRef.current = setInterval(beatIfVisible, HEARTBEAT_MS);
+    document.addEventListener('visibilitychange', beatIfVisible);
 
     return () => {
       if (heartbeatRef.current) {
         clearInterval(heartbeatRef.current);
         heartbeatRef.current = null;
       }
+      document.removeEventListener('visibilitychange', beatIfVisible);
     };
   }, [isLoggedIn, user?.results?.token]);
 

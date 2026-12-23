@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FiArrowLeft, FiArrowUp, FiDownload } from 'react-icons/fi';
 import { FaMoneyBillWave, FaCheckCircle, FaExclamationCircle, FaPlus, FaMinus } from "react-icons/fa";
-import { PDFDownloadLink, pdf } from '@react-pdf/renderer';
-import AuctionWinnerReceiptPdf from '../components/PDF/AuctionWinnerReceiptPdf';
-import ReceivableReceitPdf from '../components/PDF/ReceivableReceitPdf';
-import YourDuePdf from '../components/PDF/YourDuePdf';
+import { downloadReactPdf } from '../utils/lazyPdf';
 import { useUserContext } from '../context/user_context';
 import { useGroupDetailsContext } from '../context/group_context';
 import { useHistory } from 'react-router-dom';
@@ -59,17 +56,7 @@ const safePdfFileName = (value) =>
         .replace(/\s+/g, '_')
         .slice(0, 80) || 'bill';
 
-const downloadPdfDocument = async (documentNode, fileName) => {
-    const blob = await pdf(documentNode).toBlob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+const downloadPdfDocument = downloadReactPdf;
 
 const getPaymentsList = (item) => {
     if (!item?.payments) return [];
@@ -155,6 +142,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                 outstanding: normalizeAmount(item.total_outstanding_balance),
             }));
             const fileName = `YourDue_${safePdfFileName(groupNameForPdf)}_${new Date().toISOString().slice(0, 10)}.pdf`;
+            const { default: YourDuePdf } = await import('../components/PDF/YourDuePdf');
             await downloadPdfDocument(
                 <YourDuePdf
                     rows={rows}
@@ -178,6 +166,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
         const fileName = `Receipt-${safePdfFileName(payment.id)}-${safePdfFileName(name)}-${safePdfFileName(formattedAuctionDate)}.pdf`;
         setDownloadingBillId(payment.id);
         try {
+            const { default: ReceivableReceitPdf } = await import('../components/PDF/ReceivableReceitPdf');
             await downloadPdfDocument(
                 <ReceivableReceitPdf
                     title="Payable Details"
@@ -544,48 +533,39 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                         </div>
 
                                         <div className="flex flex-col gap-2 items-start">
-                                            <PDFDownloadLink
-                                                document={
-                                                    <AuctionWinnerReceiptPdf
-                                                        winnerData={{
-                                                            winnerImage: user_image_base64format,
-                                                            winnerName: name,
-                                                            auctionDate: formattedAuctionDate,
-                                                            amountTaken: total_supposed_to_pay ?? 0,
-                                                            prizeMoney: total_supposed_to_pay ?? 0,
-                                                            balance: total_outstanding_balance ?? 0,
-                                                            paymentMode: paymentModeLabel,
-                                                            paymentDate: paymentDateLabel,
-                                                            groupName,
-                                                            amount: groupData?.results?.amount || groupData?.amount || 'N/A',
-                                                            startDate: formattedGroupStart,
-                                                            endDate: formattedGroupEnd,
-                                                            dueNo: dueNoLabel,
-                                                        }}
-                                                        companyData={companyForPdf}
-                                                    />
-                                                }
-                                                fileName={`Auction_Receipt_${safePdfFileName(name)}_${safePdfFileName(formattedAuctionDate)}.pdf`}
+                                            <button
+                                                type="button"
                                                 className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white text-sm font-medium rounded-lg transition-all duration-200 shadow-md hover:shadow-lg hover:scale-105"
+                                                onClick={async () => {
+                                                    const { default: AuctionWinnerReceiptPdf } = await import('../components/PDF/AuctionWinnerReceiptPdf');
+                                                    await downloadPdfDocument(
+                                                        <AuctionWinnerReceiptPdf
+                                                            winnerData={{
+                                                                winnerImage: user_image_base64format,
+                                                                winnerName: name,
+                                                                auctionDate: formattedAuctionDate,
+                                                                amountTaken: total_supposed_to_pay ?? 0,
+                                                                prizeMoney: total_supposed_to_pay ?? 0,
+                                                                balance: total_outstanding_balance ?? 0,
+                                                                paymentMode: paymentModeLabel,
+                                                                paymentDate: paymentDateLabel,
+                                                                groupName,
+                                                                amount: groupData?.results?.amount || groupData?.amount || 'N/A',
+                                                                startDate: formattedGroupStart,
+                                                                endDate: formattedGroupEnd,
+                                                                dueNo: dueNoLabel,
+                                                            }}
+                                                            companyData={companyForPdf}
+                                                        />,
+                                                        `Auction_Receipt_${safePdfFileName(name)}_${safePdfFileName(formattedAuctionDate)}.pdf`
+                                                    );
+                                                }}
                                             >
-                                                {({ loading }) => (
-                                                    <>
-                                                        {loading ? (
-                                                            <>
-                                                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                                                Preparing...
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                                </svg>
-                                                                Auction PDF
-                                                            </>
-                                                        )}
-                                                    </>
-                                                )}
-                                            </PDFDownloadLink>
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                </svg>
+                                                Auction PDF
+                                            </button>
                                             {paymentsList.length > 0 && (
                                                 <span className="text-xs text-gray-500">Expand row for Billno downloads</span>
                                             )}
@@ -639,48 +619,39 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                     ₹{normalizeAmount(total_outstanding_balance)}
                                                 </p>
                                             </div>
-                                            <PDFDownloadLink
-                                                document={
-                                                    <AuctionWinnerReceiptPdf
-                                                        winnerData={{
-                                                            winnerImage: user_image_base64format,
-                                                            winnerName: name,
-                                                            auctionDate: formattedAuctionDate,
-                                                            amountTaken: total_supposed_to_pay ?? 0,
-                                                            prizeMoney: total_supposed_to_pay ?? 0,
-                                                            balance: total_outstanding_balance ?? 0,
-                                                            paymentMode: paymentModeLabel,
-                                                            paymentDate: paymentDateLabel,
-                                                            groupName,
-                                                            amount: groupData?.results?.amount || groupData?.amount || 'N/A',
-                                                            startDate: formattedGroupStart,
-                                                            endDate: formattedGroupEnd,
-                                                            dueNo: dueNoLabel,
-                                                        }}
-                                                        companyData={companyForPdf}
-                                                    />
-                                                }
-                                                fileName={`Auction_Receipt_${safePdfFileName(name)}_${safePdfFileName(formattedAuctionDate)}.pdf`}
+                                            <button
+                                                type="button"
                                                 className="inline-flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white text-sm font-medium rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
+                                                onClick={async () => {
+                                                    const { default: AuctionWinnerReceiptPdf } = await import('../components/PDF/AuctionWinnerReceiptPdf');
+                                                    await downloadPdfDocument(
+                                                        <AuctionWinnerReceiptPdf
+                                                            winnerData={{
+                                                                winnerImage: user_image_base64format,
+                                                                winnerName: name,
+                                                                auctionDate: formattedAuctionDate,
+                                                                amountTaken: total_supposed_to_pay ?? 0,
+                                                                prizeMoney: total_supposed_to_pay ?? 0,
+                                                                balance: total_outstanding_balance ?? 0,
+                                                                paymentMode: paymentModeLabel,
+                                                                paymentDate: paymentDateLabel,
+                                                                groupName,
+                                                                amount: groupData?.results?.amount || groupData?.amount || 'N/A',
+                                                                startDate: formattedGroupStart,
+                                                                endDate: formattedGroupEnd,
+                                                                dueNo: dueNoLabel,
+                                                            }}
+                                                            companyData={companyForPdf}
+                                                        />,
+                                                        `Auction_Receipt_${safePdfFileName(name)}_${safePdfFileName(formattedAuctionDate)}.pdf`
+                                                    );
+                                                }}
                                             >
-                                                {({ loading }) => (
-                                                    <>
-                                                        {loading ? (
-                                                            <>
-                                                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                                                Preparing...
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                                </svg>
-                                                                Auction PDF
-                                                            </>
-                                                        )}
-                                                    </>
-                                                )}
-                                            </PDFDownloadLink>
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                </svg>
+                                                Auction PDF
+                                            </button>
                                         </div>
 
                                         {expandedRowIndex === index && renderPaymentDownloads()}

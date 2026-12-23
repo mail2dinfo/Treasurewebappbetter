@@ -8,15 +8,16 @@ import { getChitCompanyMembershipId } from "../utils/chitMembership";
 import {
     refreshReceivableForConfirm,
 } from "../utils/receivablePaymentApi";
-import ReceivableReceitPdf from "./PDF/ReceivableReceitPdf";
 import ReceivableConfirmPanel, { ReceivableLiveBalancePanel } from "./ReceivableConfirmPanel";
-import { PDFDownloadLink } from "@react-pdf/renderer";
+import { downloadReactPdf } from "../utils/lazyPdf";
+import { useReceivablesContext } from "../context/receivables_context";
+import { useChitHomeContext } from "../context/chitHome_context";
 import { FiDownload, FiUser, FiPhone, FiCalendar, FiDollarSign, FiX, FiCheck, FiAlertCircle, FiPrinter } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 import 'react-toastify/dist/ReactToastify.css';
 
-const ReceivablePayementModal = ({ isOpen, onClose, receivable, fetchReceivables }) => {
+const ReceivablePayementModal = ({ isOpen, onClose, receivable }) => {
     const [groupAdvanceInput, setGroupAdvanceInput] = useState("");
     const [paymentType, setPaymentType] = useState("full");
     const [useGroupAdvance, setUseGroupAdvance] = useState(false);
@@ -32,6 +33,8 @@ const ReceivablePayementModal = ({ isOpen, onClose, receivable, fetchReceivables
     const { ledgerAccounts, fetchLedgerAccounts } = useLedgerAccountContext();
     const { fetchLedgerEntries } = useLedgerEntryContext();
     const { user } = useUserContext();
+    const { patchReceivable } = useReceivablesContext();
+    const chitHome = useChitHomeContext();
     const userCompany = user?.results?.userCompany;
     const membershipId = getChitCompanyMembershipId(user);
     const [receivableDate, setReceivableDate] = useState(
@@ -239,7 +242,16 @@ const ReceivablePayementModal = ({ isOpen, onClose, receivable, fetchReceivables
                     dueNumber: currentReceivable.due_number,
                     dueTotal: currentReceivable.due_total,
                 });
-                setTimeout(() => fetchReceivables(), 2000);
+                const { receivable: updatedReceivable } = await refreshReceivableForConfirm({
+                    receivable: currentReceivable,
+                    token: user?.results?.token,
+                    mode: 'user',
+                });
+                if (updatedReceivable) {
+                    patchReceivable?.(updatedReceivable);
+                    setActiveReceivable(updatedReceivable);
+                }
+                chitHome?.fetchHomeBootstrap?.({ silent: true, force: true });
                 fetchLedgerAccounts();
                 fetchLedgerEntries();
                 toast.success("Payment processed successfully!");
@@ -551,31 +563,31 @@ const ReceivablePayementModal = ({ isOpen, onClose, receivable, fetchReceivables
                                         <FiPrinter className="w-5 h-5" />
                                         Print
                                     </button>
-                                    <PDFDownloadLink
-                                        key={`receipt-pdf-${receiptData.billNumber ?? receiptData.receiptId ?? 'new'}`}
-                                        document={
-                                            <ReceivableReceitPdf
-                                                receivableData={{
-                                                    ...receiptData,
-                                                    billNumber: receiptData.billNumber ?? receiptData.receiptId,
-                                                }}
-                                                companyData={userCompany}
-                                            />
-                                        }
-                                        fileName={`Receipt-${receiptData.billNumber || receiptData.subscriberName}-${Date.now()}.pdf`}
-                                        className="flex-1"
-                                        onClick={() => {
+                                    <button
+                                        type="button"
+                                        className="flex-1 py-3 px-4 bg-custom-red text-white font-semibold rounded-lg hover:bg-red-600 transition-colors duration-200 flex items-center justify-center gap-2"
+                                        onClick={async () => {
                                             setIsDownloading(true);
-                                            setTimeout(() => setIsDownloading(false), 3000);
+                                            try {
+                                                const { default: ReceivableReceitPdf } = await import("./PDF/ReceivableReceitPdf");
+                                                await downloadReactPdf(
+                                                    <ReceivableReceitPdf
+                                                        receivableData={{
+                                                            ...receiptData,
+                                                            billNumber: receiptData.billNumber ?? receiptData.receiptId,
+                                                        }}
+                                                        companyData={userCompany}
+                                                    />,
+                                                    `Receipt-${receiptData.billNumber || receiptData.subscriberName}-${Date.now()}.pdf`
+                                                );
+                                            } finally {
+                                                setIsDownloading(false);
+                                            }
                                         }}
                                     >
-                                        {({ loading: pdfLoading }) => (
-                                            <button className="w-full py-3 px-4 bg-custom-red text-white font-semibold rounded-lg hover:bg-red-600 transition-colors duration-200 flex items-center justify-center gap-2">
-                                                <FiDownload className="w-5 h-5" />
-                                                {pdfLoading || isDownloading ? "Downloading..." : "Download PDF"}
-                                            </button>
-                                        )}
-                                    </PDFDownloadLink>
+                                        <FiDownload className="w-5 h-5" />
+                                        {isDownloading ? "Downloading..." : "Download PDF"}
+                                    </button>
                                 </div>
                             </div>
                         </div>

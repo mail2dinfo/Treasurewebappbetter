@@ -1,7 +1,7 @@
 // BULK-RECEIVABLE-PAYMENT START
 // Rollback: delete this file and remove its use from Receivables.js.
 import React, { useEffect, useMemo, useState } from 'react';
-import { PDFDownloadLink } from '@react-pdf/renderer';
+import { downloadReactPdf } from '../utils/lazyPdf';
 import { FiAlertCircle, FiCalendar, FiCheck, FiDownload, FiMapPin, FiPhone, FiPrinter, FiSearch, FiUser, FiX } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -11,7 +11,6 @@ import { useUserContext } from '../context/user_context';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { getChitCompanyMembershipId } from '../utils/chitMembership';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
-import ReceivableReceitPdf from './PDF/ReceivableReceitPdf';
 
 const formatCurrency = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 
@@ -375,32 +374,32 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
                                     <FiPrinter className="w-4 h-4" />
                                     Print
                                 </button>
-                                <PDFDownloadLink
-                                    document={(
-                                        <ReceivableReceitPdf
-                                            receivableData={{
-                                                subscriberName: combinedBill.subscriberName,
-                                                billNumber: combinedBill.billNumbers,
-                                                paymentType: 'FULL',
-                                                paymentMethod: combinedBill.paymentMethod,
-                                                transactedDate: formatDate(combinedBill.transactedDate),
-                                                paymentAmount: combinedBill.totalPaid,
-                                                lineItems: combinedBill.lines,
-                                                lineTotal: combinedBill.totalPaid,
-                                            }}
-                                            companyData={userCompany}
-                                        />
-                                    )}
-                                    fileName={`Receipt-${combinedBill.billNumbers.replace(/,\s*/g, '-')}.pdf`}
-                                    className="flex-1"
+                                <button
+                                    type="button"
+                                    className="flex-1 w-full py-2 px-3 bg-custom-red text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
+                                    onClick={async () => {
+                                        const { default: ReceivableReceitPdf } = await import('./PDF/ReceivableReceitPdf');
+                                        await downloadReactPdf(
+                                            <ReceivableReceitPdf
+                                                receivableData={{
+                                                    subscriberName: combinedBill.subscriberName,
+                                                    billNumber: combinedBill.billNumbers,
+                                                    paymentType: 'FULL',
+                                                    paymentMethod: combinedBill.paymentMethod,
+                                                    transactedDate: formatDate(combinedBill.transactedDate),
+                                                    paymentAmount: combinedBill.totalPaid,
+                                                    lineItems: combinedBill.lines,
+                                                    lineTotal: combinedBill.totalPaid,
+                                                }}
+                                                companyData={userCompany}
+                                            />,
+                                            `Receipt-${combinedBill.billNumbers.replace(/,\s*/g, '-')}.pdf`
+                                        );
+                                    }}
                                 >
-                                    {({ loading }) => (
-                                        <button type="button" className="w-full py-2 px-3 bg-custom-red text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
-                                            <FiDownload className="w-4 h-4" />
-                                            {loading ? 'Preparing...' : 'Download PDF'}
-                                        </button>
-                                    )}
-                                </PDFDownloadLink>
+                                    <FiDownload className="w-4 h-4" />
+                                    Download PDF
+                                </button>
                             </div>
                         </div>
                     ) : !selectedKey ? (

@@ -100,11 +100,7 @@ export const refreshReceivableForConfirm = async ({
     console.warn('Receipt history API unavailable, using list data:', error);
   }
 
-  const listReceivable = mode === 'collector'
-    ? await fetchCollectorReceivableById(receivable.id, token, collectorId)
-    : await fetchUserReceivableById(receivable.id, token);
-
-  const baseReceivable = listReceivable || receivable;
+  const baseReceivable = receivable;
 
   if (receiptHistory?.fromApi) {
     return {

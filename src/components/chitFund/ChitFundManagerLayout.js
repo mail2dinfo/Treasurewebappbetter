@@ -13,13 +13,13 @@ import { DashboardProvider } from '../../context/dashboard_context';
 import { AobProvider } from '../../context/aob_context';
 import { ReceivablesProvider } from '../../context/receivables_context';
 import { PayablesProvider } from '../../context/payables_context';
-import { LedgerAccountProvider } from '../../context/ledgerAccount_context';
 import { CompanyLiveEventsProvider } from '../../context/companyLiveEvents_context';
 import { LedgerEntryProvider } from '../../context/ledgerEntry_context';
 import { LedgerCategoryProvider } from '../../context/ledgerCategory_context';
 import { ProductProvider } from '../../context/product_context';
 import { CollectorAreaProvider } from '../../context/collectorArea_context';
 import ChitFundRouteSync from './ChitFundRouteSync';
+import { ChitHomeProvider } from '../../context/chitHome_context';
 
 import ChitFundManagerNavbar from './ChitFundManagerNavbar';
 import { usePlatformAccess } from '../../context/platformAccess_context';
@@ -83,11 +83,11 @@ const ChitFundManagerLayout = () => {
                     <CompanySubscriberProvider>
                         <DashboardProvider>
                             <CompanyLiveEventsProvider>
-                            <LedgerAccountProvider>
                                 <LedgerEntryProvider>
                                     <LedgerCategoryProvider>
                                     <AobProvider>
                                         <CollectorAreaProvider>
+                                            <ChitHomeProvider>
                                             <ReceivablesProvider>
                                                 <PayablesProvider>
                                                     <ProductProvider>
@@ -177,11 +177,11 @@ const ChitFundManagerLayout = () => {
                                                     </ProductProvider>
                                                 </PayablesProvider>
                                             </ReceivablesProvider>
+                                            </ChitHomeProvider>
                                         </CollectorAreaProvider>
                                     </AobProvider>
                                     </LedgerCategoryProvider>
                                 </LedgerEntryProvider>
-                            </LedgerAccountProvider>
                             </CompanyLiveEventsProvider>
                         </DashboardProvider>
                     </CompanySubscriberProvider>

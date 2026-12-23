@@ -116,7 +116,7 @@ export const AobProvider = ({ children }) => {
   useEffect(() => {
     if (!user?.results?.token) return undefined;
     const loadIfNeeded = () => {
-      if (chitPathNeeds().aobs) {
+      if (chitPathNeeds().aobs && (!state.aobs || state.aobs.length === 0)) {
         fetchAobs();
       }
     };

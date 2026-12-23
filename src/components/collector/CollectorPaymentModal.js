@@ -5,8 +5,7 @@ import {
     refreshReceivableForConfirm,
 } from "../../utils/receivablePaymentApi";
 import ReceivableConfirmPanel, { ReceivableLiveBalancePanel } from "../ReceivableConfirmPanel";
-import ReceivableReceitPdf from "../PDF/ReceivableReceitPdf";
-import { PDFDownloadLink } from "@react-pdf/renderer";
+import { downloadReactPdf } from "../../utils/lazyPdf";
 import { FiUser, FiPhone, FiCalendar, FiDollarSign, FiX, FiCheck, FiAlertCircle, FiPrinter, FiDownload } from 'react-icons/fi';
 import { formatReceivableDueNo } from '../../utils/formatReceivableDueNo';
 import { useCollector } from '../../context/CollectorProvider';
@@ -538,31 +537,31 @@ const CollectorPaymentModal = ({
                                     <FiPrinter className="w-5 h-5" />
                                     Print
                                 </button>
-                                <PDFDownloadLink
-                                    key={`collector-receipt-pdf-${receiptData.billNumber ?? receiptData.receiptId ?? 'new'}`}
-                                    document={
-                                        <ReceivableReceitPdf
-                                            receivableData={{
-                                                ...receiptData,
-                                                billNumber: receiptData.billNumber ?? receiptData.receiptId,
-                                            }}
-                                            companyData={userCompany}
-                                        />
-                                    }
-                                    fileName={`Receipt-${receiptData.billNumber || receiptData.subscriberName}-${Date.now()}.pdf`}
-                                    className="flex-1"
-                                    onClick={() => {
+                                <button
+                                    type="button"
+                                    className="flex-1 py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors duration-200 flex items-center justify-center gap-2"
+                                    onClick={async () => {
                                         setIsDownloading(true);
-                                        setTimeout(() => setIsDownloading(false), 3000);
+                                        try {
+                                            const { default: ReceivableReceitPdf } = await import("../PDF/ReceivableReceitPdf");
+                                            await downloadReactPdf(
+                                                <ReceivableReceitPdf
+                                                    receivableData={{
+                                                        ...receiptData,
+                                                        billNumber: receiptData.billNumber ?? receiptData.receiptId,
+                                                    }}
+                                                    companyData={userCompany}
+                                                />,
+                                                `Receipt-${receiptData.billNumber || receiptData.subscriberName}-${Date.now()}.pdf`
+                                            );
+                                        } finally {
+                                            setIsDownloading(false);
+                                        }
                                     }}
                                 >
-                                    {({ loading: pdfLoading }) => (
-                                        <button className="w-full py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors duration-200 flex items-center justify-center gap-2">
-                                            <FiDownload className="w-5 h-5" />
-                                            {pdfLoading || isDownloading ? "Downloading..." : "Download PDF"}
-                                        </button>
-                                    )}
-                                </PDFDownloadLink>
+                                    <FiDownload className="w-5 h-5" />
+                                    {isDownloading ? "Downloading..." : "Download PDF"}
+                                </button>
                             </div>
                         </div>
                     ) : (

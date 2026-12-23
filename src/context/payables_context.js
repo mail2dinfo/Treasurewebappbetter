@@ -6,10 +6,12 @@ import { useCompanyLiveEvents } from "./companyLiveEvents_context";
 import { chitPathNeeds, subscribeChitRoute } from "../utils/chitFetchPriority";
 
 const PayablesContext = createContext();
+const FOCUS_REFETCH_MIN_MS = 20000;
 
 const initialState = {
   payables: [],
   isLoading: false,
+  hasLoaded: false,
   error: null,
 };
 
@@ -18,7 +20,7 @@ function payablesReducer(state, action) {
     case "FETCH_START":
       return { ...state, isLoading: true, error: null };
     case "FETCH_SUCCESS":
-      return { ...state, isLoading: false, payables: action.payload };
+      return { ...state, isLoading: false, hasLoaded: true, payables: action.payload };
     case "FETCH_ERROR":
       return { ...state, isLoading: false, error: action.payload };
     default:
@@ -29,6 +31,8 @@ function payablesReducer(state, action) {
 export const PayablesProvider = ({ children }) => {
   const { user } = useUserContext();
   const [state, dispatch] = useReducer(payablesReducer, initialState);
+  const lastLoadedAtRef = useRef(0);
+  const hasLoadedRef = useRef(false);
 
   const fetchPayables = useCallback(async (options = {}) => {
     if (!user?.results?.token) return;
@@ -50,6 +54,8 @@ export const PayablesProvider = ({ children }) => {
       });
       if (!res.ok) throw new Error("Failed to fetch payables");
       const data = await res.json();
+      lastLoadedAtRef.current = Date.now();
+      hasLoadedRef.current = true;
       dispatch({ type: "FETCH_SUCCESS", payload: data.results.payablesResult || [] });
     } catch (error) {
       if (!options.silent) {
@@ -61,15 +67,21 @@ export const PayablesProvider = ({ children }) => {
   const fetchPayablesRef = useRef(fetchPayables);
   fetchPayablesRef.current = fetchPayables;
 
-  useCompanyLiveEvents(() => {
+  useCompanyLiveEvents((event) => {
     if (!chitPathNeeds().payables) return;
+    if (
+      event?.action === "focus-refetch"
+      && Date.now() - lastLoadedAtRef.current < FOCUS_REFETCH_MIN_MS
+    ) {
+      return;
+    }
     fetchPayablesRef.current?.({ silent: true });
   }, Boolean(user?.results?.token));
 
   useEffect(() => {
     if (!user?.results?.token) return undefined;
     const loadIfNeeded = () => {
-      if (chitPathNeeds().payables) {
+      if (chitPathNeeds().payables && !hasLoadedRef.current) {
         fetchPayables();
       }
     };

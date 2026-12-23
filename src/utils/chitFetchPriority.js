@@ -1,5 +1,14 @@
 const pathOf = (pathname) => String(pathname || "");
 
+export const isChitGroupsOnlyPath = (pathname = typeof window !== "undefined" ? window.location.pathname : "") => {
+  const path = pathOf(pathname);
+  return (
+    /\/chit-fund\/(user|admin|manager|accountant)\/groups\/?$/.test(path)
+    || /\/chit-fund\/accountant\/?$/.test(path)
+    || /\/chit-fund\/accountant\/home\/?$/.test(path)
+  );
+};
+
 export const isChitHomePath = (pathname = typeof window !== "undefined" ? window.location.pathname : "") => {
   const path = pathOf(pathname);
   return (
@@ -9,33 +18,34 @@ export const isChitHomePath = (pathname = typeof window !== "undefined" ? window
   );
 };
 
+export const isChitHighlightsHomePath = (pathname = typeof window !== "undefined" ? window.location.pathname : "") => {
+  const path = pathOf(pathname);
+  return isChitHomePath(path) && !isChitGroupsOnlyPath(path);
+};
+
 export const chitPathNeeds = (pathname = typeof window !== "undefined" ? window.location.pathname : "") => {
   const path = pathOf(pathname);
-  const home = isChitHomePath(path);
 
   return {
-    receivables: home || path.includes("/receivables") || path.includes("/dashboard"),
-    payables: home || path.includes("/payables") || path.includes("/dashboard"),
+    receivables: path.includes("/receivables") || path.includes("/dashboard"),
+    payables: path.includes("/payables") || path.includes("/dashboard"),
     subscribers:
       path.includes("/chit-fund/")
       && (
-        home
-        || path.includes("/subscriber")
+        path.includes("/subscriber")
         || path.includes("/addcompany")
         || path.includes("/addgroupsubscriber")
       ),
     ledgerAccounts:
-      home
-      || path.includes("/ledger")
+      path.includes("/ledger")
       || path.includes("/receivables")
       || path.includes("/payables"),
-    ledgerEntries: home || path.includes("/ledger"),
+    ledgerEntries: path.includes("/ledger"),
     ledgerCategories: path.includes("/ledger"),
     products: path.includes("/products"),
     employees: path.includes("/employees") || path.includes("/adminsettings"),
     aobs:
-      home
-      || path.includes("/receivables")
+      path.includes("/receivables")
       || path.includes("/payables")
       || path.includes("/subscriber")
       || path.includes("/aob")
