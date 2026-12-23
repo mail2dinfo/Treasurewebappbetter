@@ -1,14 +1,28 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
 import { useDcSubscriberContext } from '../../context/dailyCollection/DcSubscriberContext';
 import DailyCollectionHighlights from '../../components/dailyCollection/DailyCollectionHighlights';
 import { DC_BASE_PATH } from '../../components/dailyCollection/dailyCollectionMenuItems';
+import { API_BASE_URL } from '../../utils/apiConfig';
+import { useUserContext } from '../../context/user_context';
 import '../../style/home.css';
 import Loading from '../../components/Loading';
 
+const emptyStats = {
+    totalCompanies: 0,
+    totalProducts: 0,
+    totalSubscribers: 0,
+    totalLoans: 0,
+    activeLoans: 0,
+    totalDisbursed: 0,
+    totalCollected: 0,
+    totalOutstanding: 0,
+};
+
 const DashboardPage = () => {
     const history = useHistory();
+    const { user } = useUserContext();
     const {
         companies,
         products,
@@ -20,18 +34,41 @@ const DashboardPage = () => {
     const { subscribers, fetchSubscribers } = useDcSubscriberContext();
     const [imageError, setImageError] = useState(false);
     const [pageLoading, setPageLoading] = useState(true);
+    const [stats, setStats] = useState(emptyStats);
 
     useEffect(() => {
         let cancelled = false;
         const loadDashboardData = async () => {
             setPageLoading(true);
             try {
-                await Promise.all([
+                const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
+                const token = user?.results?.token;
+                const dashboardPromise = token && membershipId
+                    ? fetch(`${API_BASE_URL}/dc/dashboard?parent_membership_id=${membershipId}`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    }).then((res) => res.json())
+                    : Promise.resolve({});
+                const [, dashboardBody] = await Promise.all([
                     fetchCompanies(),
-                    fetchProducts(),
-                    fetchLoans(),
-                    fetchSubscribers(),
+                    dashboardPromise,
                 ]);
+                const data = dashboardBody?.results || dashboardBody?.data || dashboardBody || {};
+                if (data.totalSubscribers == null) {
+                    await Promise.all([fetchProducts(), fetchLoans(), fetchSubscribers()]);
+                    return;
+                }
+                if (!cancelled) {
+                    setStats({
+                        totalCompanies: Number(data.totalCompanies || 0),
+                        totalProducts: Number(data.totalProducts || 0),
+                        totalSubscribers: Number(data.totalSubscribers || 0),
+                        totalLoans: Number(data.totalLoans || 0),
+                        activeLoans: Number(data.activeLoans || 0),
+                        totalDisbursed: Number(data.totalDisbursed || 0),
+                        totalCollected: Number(data.totalCollected || 0),
+                        totalOutstanding: Number(data.pendingAmount || 0),
+                    });
+                }
             } catch (error) {
                 console.error('Error loading daily collection dashboard:', error);
             } finally {
@@ -42,26 +79,22 @@ const DashboardPage = () => {
         return () => {
             cancelled = true;
         };
-    }, [fetchCompanies, fetchProducts, fetchLoans, fetchSubscribers]);
+    }, [fetchCompanies, fetchProducts, fetchLoans, fetchSubscribers, user?.results?.token, user?.results?.userAccounts]);
 
-    const stats = useMemo(() => {
+    useEffect(() => {
+        if (pageLoading) return;
+        if (stats.totalSubscribers || stats.totalLoans) return;
         const loanList = loans || [];
+        if (!loanList.length && !(subscribers || []).length && !(products || []).length) return;
         const activeLoans = loanList.filter((loan) => loan.status === 'ACTIVE');
-        const totalDisbursed = loanList.reduce(
-            (sum, loan) => sum + (parseFloat(loan.principal_amount) || 0),
-            0
-        );
-        const totalOutstanding = activeLoans.reduce(
-            (sum, loan) => sum + (parseFloat(loan.closing_balance) || 0),
-            0
-        );
+        const totalDisbursed = loanList.reduce((sum, loan) => sum + (parseFloat(loan.principal_amount) || 0), 0);
+        const totalOutstanding = activeLoans.reduce((sum, loan) => sum + (parseFloat(loan.closing_balance) || 0), 0);
         const totalCollected = loanList.reduce((sum, loan) => {
             const principal = parseFloat(loan.principal_amount) || 0;
             const closing = parseFloat(loan.closing_balance) || 0;
             return sum + Math.max(principal - closing, 0);
         }, 0);
-
-        return {
+        setStats({
             totalCompanies: companies?.length || 0,
             totalProducts: products?.length || 0,
             totalSubscribers: subscribers?.length || 0,
@@ -70,8 +103,8 @@ const DashboardPage = () => {
             totalDisbursed,
             totalCollected,
             totalOutstanding,
-        };
-    }, [companies, products, loans, subscribers]);
+        });
+    }, [pageLoading, stats.totalSubscribers, stats.totalLoans, companies, products, loans, subscribers]);
 
     const primaryCompany = companies?.[0] || null;
 

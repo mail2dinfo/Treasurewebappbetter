@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route, Redirect } from 'react-router-dom';
+import Loading from '../Loading';
+import DailyCollectionRouteSync from './DailyCollectionRouteSync';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 import { CompanySubscriberProvider } from '../../context/companysubscriber_context';
 import { DcLiveEventsProvider } from '../../context/dailyCollection/dcLiveEvents_context';
 import DailyCollectionCollectorNavbar from './DailyCollectionCollectorNavbar';
-import DailyCollectionCollectorDashboardPage from '../../pages/dailyCollection/DailyCollectionCollectorDashboardPage';
-import DailyCollectionCollectorCustomersPage from '../../pages/dailyCollection/DailyCollectionCollectorCustomersPage';
-import CollectionsPage from '../../pages/dailyCollection/CollectionsPage';
+const DailyCollectionCollectorDashboardPage = lazy(() => import('../../pages/dailyCollection/DailyCollectionCollectorDashboardPage'));
+const DailyCollectionCollectorCustomersPage = lazy(() => import('../../pages/dailyCollection/DailyCollectionCollectorCustomersPage'));
+const CollectionsPage = lazy(() => import('../../pages/dailyCollection/CollectionsPage'));
 
 const DailyCollectionCollectorCollectionsPage = () => <CollectionsPage collectorScoped />;
 
@@ -17,9 +19,11 @@ const DailyCollectionCollectorLayout = () => {
         <CompanySubscriberProvider>
             <DcLiveEventsProvider>
             <div className="min-h-screen bg-gray-50">
+                <DailyCollectionRouteSync />
                 <DailyCollectionCollectorNavbar />
 
                 <div className="min-h-[calc(100vh-128px)]">
+                    <Suspense fallback={<Loading label="Loading..." />}>
                     <Switch>
                         <Route path="/daily-collection/collector" exact>
                             <Redirect to="/daily-collection/collector/dashboard" />
@@ -31,6 +35,7 @@ const DailyCollectionCollectorLayout = () => {
                             <Redirect to="/daily-collection/collector/dashboard" />
                         </Route>
                     </Switch>
+                    </Suspense>
                 </div>
 
                 <ToastContainer

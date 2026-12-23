@@ -2,6 +2,7 @@ import React, { createContext, useContext, useReducer, useCallback } from 'react
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
+import { dcPathNeeds } from '../../utils/dcFetchPriority';
 
 const DcSubscriberContext = createContext();
 
@@ -265,6 +266,7 @@ export function DcSubscriberProvider({ children }) {
     };
 
     useDcLiveEvents(() => {
+        if (!dcPathNeeds().subscribers) return;
         fetchSubscribers({ silent: true });
     });
 

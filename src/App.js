@@ -17,9 +17,6 @@ import { PlatformAccessProvider } from './context/platformAccess_context';
 import { LedgerAccountProvider } from './context/ledgerAccount_context';
 import PlatformEmployeesPage from './pages/PlatformEmployeesPage';
 
-import DailyCollectionAdminLayout from './components/dailyCollection/DailyCollectionAdminLayout';
-import DailyCollectionCustomerLayout from './components/dailyCollection/DailyCollectionCustomerLayout';
-import DailyCollectionCollectorLayout from './components/dailyCollection/DailyCollectionCollectorLayout';
 import PersonalLoanAdminLayout from './components/personalLoan/PersonalLoanAdminLayout';
 import PersonalFinanceLayout from './components/personalFinance/PersonalFinanceLayout';
 import DocumentsLayout from './components/documents/DocumentsLayout';
@@ -61,7 +58,6 @@ import HospitalManagementStaffLogin from './pages/hospitalManagement/HospitalMan
 
 // Legacy layouts for backward compatibility (can be removed later)
 import CollectorLayout from './components/collector/CollectorLayout';
-import DailyCollectionLayout from './components/dailyCollection/DailyCollectionLayout';
 
 
 import PrivateRoute from './pages/PrivateRoute';
@@ -72,6 +68,10 @@ const ChitFundSubscriberLayout = lazy(() => import('./components/chitFund/ChitFu
 const ChitFundManagerLayout = lazy(() => import('./components/chitFund/ChitFundManagerLayout'));
 const ChitFundAccountantLayout = lazy(() => import('./components/chitFund/ChitFundAccountantLayout'));
 const ChitFundCollectorLayout = lazy(() => import('./components/chitFund/ChitFundCollectorLayout'));
+const DailyCollectionAdminLayout = lazy(() => import('./components/dailyCollection/DailyCollectionAdminLayout'));
+const DailyCollectionCustomerLayout = lazy(() => import('./components/dailyCollection/DailyCollectionCustomerLayout'));
+const DailyCollectionCollectorLayout = lazy(() => import('./components/dailyCollection/DailyCollectionCollectorLayout'));
+const DailyCollectionLayout = lazy(() => import('./components/dailyCollection/DailyCollectionLayout'));
 
 
 function App() {

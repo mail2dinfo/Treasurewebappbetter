@@ -28,10 +28,13 @@ export const DcLiveEventsProvider = ({ children }) => {
     });
 
     useEffect(() => {
+        let lastFocusAt = 0;
         const onVisible = () => {
-            if (document.visibilityState === 'visible') {
-                emit({ action: 'focus-refetch' });
-            }
+            if (document.visibilityState !== 'visible') return;
+            const now = Date.now();
+            if (now - lastFocusAt < 20000) return;
+            lastFocusAt = now;
+            emit({ action: 'focus-refetch' });
         };
         document.addEventListener('visibilitychange', onVisible);
         return () => document.removeEventListener('visibilitychange', onVisible);

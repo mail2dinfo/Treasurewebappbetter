@@ -2,6 +2,7 @@ import React, { createContext, useContext, useReducer, useCallback } from 'react
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
+import { dcPathNeeds } from '../../utils/dcFetchPriority';
 
 const DcLedgerContext = createContext();
 
@@ -461,6 +462,7 @@ export function DcLedgerProvider({ children }) {
     };
 
     useDcLiveEvents(() => {
+        if (!dcPathNeeds().ledgerAccounts) return;
         fetchAccounts({ silent: true });
     });
 

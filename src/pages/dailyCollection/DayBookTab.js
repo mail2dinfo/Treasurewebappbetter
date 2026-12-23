@@ -7,28 +7,14 @@ const DayBookTab = ({ dayBook, fetchDayBook }) => {
     const [isLoading, setIsLoading] = useState(false);
     const prevDateRef = useRef(null);
 
-    // Load day book when date changes
     useEffect(() => {
-        // Only fetch if date actually changed
-        if (prevDateRef.current !== selectedDate) {
-            prevDateRef.current = selectedDate;
-            setIsLoading(true);
-            fetchDayBook(selectedDate).finally(() => {
-                setIsLoading(false);
-            });
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedDate]);
-
-    // Initial load on mount - always fetch today's data by default
-    useEffect(() => {
-        // On mount, always fetch for the selected date (which defaults to today)
+        if (prevDateRef.current === selectedDate) return;
+        prevDateRef.current = selectedDate;
         setIsLoading(true);
         fetchDayBook(selectedDate).finally(() => {
             setIsLoading(false);
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [selectedDate, fetchDayBook]);
 
     // Listen for loan deletion events and refresh day book if affected
     useEffect(() => {

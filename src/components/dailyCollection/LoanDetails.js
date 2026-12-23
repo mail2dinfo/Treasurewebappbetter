@@ -305,8 +305,8 @@ const LoanDetails = ({ loan, onClose, onForeclosed }) => {
                                             ...loanInfo.subscriber,
                                             // Ensure base64 format is available for PDF
                                             dc_cust_photo_base64format: loanInfo.subscriber?.dc_cust_photo_base64format || loanInfo.subscriber?.dc_cust_photo_s3_image || loanInfo.subscriber?.dc_cust_photo || '',
-                                            dc_cust_aadhaar_frontside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_frontside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_frontside || '',
-                                            dc_cust_aadhaar_backside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_backside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_backside || '',
+                                            dc_cust_aadhaar_frontside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_frontside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_frontside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_frontside || '',
+                                            dc_cust_aadhaar_backside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_backside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_backside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_backside || '',
                                             dc_cust_name: loanInfo.subscriber?.dc_cust_name || loanInfo.subscriber?.name || loanInfo.subscriber?.firstname || 'N/A',
                                             dc_cust_dob: loanInfo.subscriber?.dc_cust_dob || loanInfo.subscriber?.dob || null,
                                             dc_cust_age: loanInfo.subscriber?.dc_cust_age || loanInfo.subscriber?.age || null,

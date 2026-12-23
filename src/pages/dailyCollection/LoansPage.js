@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { useDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
 import { useDcSubscriberContext } from '../../context/dailyCollection/DcSubscriberContext';
-import LoanDisbursementForm from '../../components/dailyCollection/LoanDisbursementForm';
-import LoanDetails from '../../components/dailyCollection/LoanDetails';
 import { FiPlus, FiEye, FiDollarSign, FiCalendar, FiCheckCircle, FiClock, FiImage, FiX, FiFilter, FiSearch } from 'react-icons/fi';
 import Loading from '../../components/Loading';
+
+const LoanDisbursementForm = lazy(() => import('../../components/dailyCollection/LoanDisbursementForm'));
+const LoanDetails = lazy(() => import('../../components/dailyCollection/LoanDetails'));
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 1000, 2000];
 
@@ -28,8 +29,6 @@ const LoansPage = () => {
     const [pageSize, setPageSize] = useState(25);
 
     useEffect(() => {
-        console.log('=== LOANS PAGE INITIALIZATION ===');
-        console.log('Fetching products, loans, and DC subscribers...');
         fetchProducts();
         fetchLoans();
         fetchSubscribers();
@@ -94,66 +93,6 @@ const LoansPage = () => {
         };
     }, [filteredLoans, currentPage, pageSize]);
 
-    // Debug logging for loans data
-    useEffect(() => {
-        console.log('=== LOANS DEBUG ===');
-        console.log('Loans data:', loans);
-        console.log('Loans length:', loans.length);
-        console.log('Active tab:', activeTab);
-        console.log('Filtered loans:', filteredLoans);
-        console.log('Filtered loans length:', filteredLoans.length);
-        console.log('Is loading:', isLoading);
-        console.log('Error:', error);
-
-        if (loans.length > 0) {
-            console.log('First loan:', loans[0]);
-            console.log('First loan status:', loans[0]?.status);
-            console.log('First loan product:', loans[0]?.product);
-            console.log('First loan product name:', loans[0]?.product?.product_name);
-            console.log('First loan full object:', JSON.stringify(loans[0], null, 2));
-
-            // Check all loan statuses
-            const statuses = loans.map(loan => loan.status);
-            console.log('All loan statuses:', statuses);
-            console.log('Unique statuses:', [...new Set(statuses)]);
-
-            // Check filtering logic
-            console.log('Filtering loans with status:', activeTab);
-            const manuallyFiltered = loans.filter(loan => loan.status === activeTab);
-            console.log('Manual filtering result:', manuallyFiltered);
-            console.log('Manual filtering length:', manuallyFiltered.length);
-
-            // Check case-insensitive filtering
-            const caseInsensitiveFiltered = loans.filter(loan =>
-                loan.status?.toUpperCase() === activeTab?.toUpperCase()
-            );
-            console.log('Case-insensitive filtering result:', caseInsensitiveFiltered);
-            console.log('Case-insensitive filtering length:', caseInsensitiveFiltered.length);
-
-            // Show all loan details for debugging
-            loans.forEach((loan, index) => {
-                console.log(`Loan ${index}:`, {
-                    id: loan.id,
-                    status: loan.status,
-                    statusType: typeof loan.status,
-                    subscriber: loan.subscriber?.dc_cust_name || loan.subscriber?.name || loan.subscriber?.firstname,
-                    subscriberPhoto: loan.subscriber?.dc_cust_photo,
-                    subscriberPhotoS3: loan.subscriber?.dc_cust_photo_s3_image,
-                    subscriberKeys: loan.subscriber ? Object.keys(loan.subscriber) : null,
-                    loanAgreementDoc: loan.loan_agreement_doc,
-                    loanAgreementDocS3: loan.loan_agreement_doc_s3_image,
-                    principal: loan.principal_amount,
-                    product: loan.product,
-                    productName: loan.product?.product_name,
-                    productFrequency: loan.product?.frequency
-                });
-            });
-        } else {
-            console.log('No loans found in data');
-        }
-        console.log('=== END LOANS DEBUG ===');
-    }, [loans, activeTab, filteredLoans, isLoading, error]);
-
     const handleViewDetails = (loan) => {
         setSelectedLoan(loan);
         setShowLoanDetails(true);
@@ -193,10 +132,6 @@ const LoansPage = () => {
             .filter(l => l.status === 'ACTIVE')
             .reduce((sum, l) => sum + parseFloat(l.closing_balance || 0), 0),
     };
-
-    // Debug stats
-    console.log('Stats calculation:', stats);
-    console.log('Active loans count:', stats.active);
 
     return (
         <div className="p-4 sm:p-6 lg:p-8">
@@ -802,15 +737,17 @@ const LoansPage = () => {
 
                 {/* Loan Disbursement Form Modal */}
                 {showLoanForm && (
+                    <Suspense fallback={<Loading />}>
                     <LoanDisbursementForm
                         products={products}
                         subscribers={dcSubscribers}
                         onClose={handleCloseLoanForm}
                     />
+                    </Suspense>
                 )}
 
-                {/* Loan Details Modal */}
                 {showLoanDetails && selectedLoan && (
+                    <Suspense fallback={<Loading />}>
                     <LoanDetails
                         loan={selectedLoan}
                         onClose={() => {
@@ -824,6 +761,7 @@ const LoansPage = () => {
                             fetchLoans();
                         }}
                     />
+                    </Suspense>
                 )}
 
                 {/* Image Preview Modal - Same as SubscribersPage */}

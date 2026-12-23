@@ -17,10 +17,13 @@ export const chitPathNeeds = (pathname = typeof window !== "undefined" ? window.
     receivables: home || path.includes("/receivables") || path.includes("/dashboard"),
     payables: home || path.includes("/payables") || path.includes("/dashboard"),
     subscribers:
-      home
-      || path.includes("/subscriber")
-      || path.includes("/addcompany")
-      || path.includes("/addgroupsubscriber"),
+      path.includes("/chit-fund/")
+      && (
+        home
+        || path.includes("/subscriber")
+        || path.includes("/addcompany")
+        || path.includes("/addgroupsubscriber")
+      ),
     ledgerAccounts:
       home
       || path.includes("/ledger")

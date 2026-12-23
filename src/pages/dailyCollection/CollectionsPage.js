@@ -5,9 +5,6 @@ import { useDcLiveEvents } from '../../context/dailyCollection/dcLiveEvents_cont
 import { FiFilter, FiMapPin, FiUser, FiSearch, FiRefreshCw, FiAlertCircle, FiDownload, FiCheck, FiX, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import RouteMapModal from '../../components/RouteMapModal';
-import { pdf } from '@react-pdf/renderer';
-import CollectionsReportPDF from '../../components/dailyCollection/PDF/CollectionsReportPDF';
-import CollectionReceiptPDF from '../../components/dailyCollection/PDF/CollectionReceiptPDF';
 
 const formatDcDueNo = (item) => {
     const n = Number(item?.due_number);
@@ -53,6 +50,7 @@ const withClientDueNumbers = (visibleRows, unpaidRows, totalsByLoanId) => {
 };
 
 const downloadPdfBlob = async (documentNode, fileName) => {
+    const { pdf } = await import('@react-pdf/renderer');
     const blob = await pdf(documentNode).toBlob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -146,31 +144,13 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                 Authorization: `Bearer ${user.results.token}`,
                 "Content-Type": "application/json",
             };
-            const allUnpaidParams = new URLSearchParams({
-                parent_membership_id: membershipId,
-                status: 'all',
-                ...(collectorScoped ? { collector_scope: '1' } : {}),
-            });
-            const [res, allRes, loansRes] = await Promise.all([
-                fetch(`${API_BASE_URL}/dc/receivables?${queryParams.toString()}`, { method: 'GET', headers }),
-                fetch(`${API_BASE_URL}/dc/receivables?${allUnpaidParams.toString()}`, { method: 'GET', headers }),
-                fetch(`${API_BASE_URL}/dc/loans?parent_membership_id=${membershipId}`, { method: 'GET', headers }),
-            ]);
+            const res = await fetch(`${API_BASE_URL}/dc/receivables?${queryParams.toString()}`, { method: 'GET', headers });
 
             if (res.ok) {
                 const data = await res.json();
                 const receivablesData = data.results || data.data || data || [];
                 const visible = Array.isArray(receivablesData) ? receivablesData : [];
-                const allBody = allRes.ok ? await allRes.json().catch(() => ({})) : {};
-                const allRows = Array.isArray(allBody.results || allBody.data) ? (allBody.results || allBody.data) : visible;
-                const loansBody = loansRes.ok ? await loansRes.json().catch(() => ({})) : {};
-                const loans = Array.isArray(loansBody.results || loansBody.data) ? (loansBody.results || loansBody.data) : [];
-                const totalsByLoanId = {};
-                loans.forEach((loan) => {
-                    const total = Number(loan.total_installments);
-                    if (loan.id && Number.isFinite(total) && total > 0) totalsByLoanId[loan.id] = total;
-                });
-                const list = withClientDueNumbers(visible, allRows, totalsByLoanId);
+                const list = withClientDueNumbers(visible, visible, {});
                 setReceivables(list);
                 setSelectedReceivable((current) => {
                     if (!current) return current;
@@ -267,25 +247,18 @@ const CollectionsPage = ({ collectorScoped = false }) => {
 
     useEffect(() => {
         fetchReceivables();
+    }, [fetchReceivables]);
+
+    useEffect(() => {
         fetchLedgerAccounts();
         fetchCompanies();
         fetchAreas();
-    }, [user, filters, fetchCompanies, fetchReceivables, fetchLedgerAccounts, fetchAreas]);
+    }, [fetchCompanies, fetchLedgerAccounts, fetchAreas]);
 
     useDcLiveEvents(() => {
         fetchReceivables({ silent: true });
         fetchLedgerAccounts();
     });
-
-    useEffect(() => {
-        const poll = () => {
-            if (document.visibilityState !== 'visible') return;
-            fetchReceivables({ silent: true });
-            fetchLedgerAccounts();
-        };
-        const timer = setInterval(poll, 4000);
-        return () => clearInterval(timer);
-    }, [fetchReceivables, fetchLedgerAccounts]);
 
     // Listen for loan deletion events and refresh ledger accounts (to update balances)
     useEffect(() => {
@@ -425,7 +398,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
     const companyDataForPdf = useMemo(() => {
         if (!companies[0]) return {};
         const company = companies[0];
-        const logo = company?.company_logo_base64format || company?.company_logo || '';
+        const logo = company?.company_logo_base64format || company?.company_logo_s3_image || company?.company_logo || '';
         const companyName = company?.company_name || 'Daily Collection Company';
         return {
             company_name: companyName,
@@ -637,6 +610,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
         if (isDownloadingReport || filteredReceivables.length === 0) return;
         setIsDownloadingReport(true);
         try {
+            const { default: CollectionsReportPDF } = await import('../../components/dailyCollection/PDF/CollectionsReportPDF');
             await downloadPdfBlob(
                 <CollectionsReportPDF
                     receivables={filteredReceivables}
@@ -656,6 +630,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
         if (isDownloadingBill || !receiptData) return;
         setIsDownloadingBill(true);
         try {
+            const { default: CollectionReceiptPDF } = await import('../../components/dailyCollection/PDF/CollectionReceiptPDF');
             await downloadPdfBlob(
                 <CollectionReceiptPDF
                     receiptData={receiptData}

@@ -1518,9 +1518,9 @@ MyTreasure Finance Hub Team
                                                 const pdfSubscriber = {
                                                     ...selectedSubscriber,
                                                     // Ensure base64 format is available for PDF
-                                                    dc_cust_photo_base64format: selectedSubscriber?.dc_cust_photo_base64format || selectedSubscriber?.dc_cust_photo || '',
-                                                    dc_cust_aadhaar_frontside_base64format: selectedSubscriber?.dc_cust_aadhaar_frontside_base64format || selectedSubscriber?.dc_cust_aadhaar_frontside || '',
-                                                    dc_cust_aadhaar_backside_base64format: selectedSubscriber?.dc_cust_aadhaar_backside_base64format || selectedSubscriber?.dc_cust_aadhaar_backside || '',
+                                                    dc_cust_photo_base64format: selectedSubscriber?.dc_cust_photo_base64format || selectedSubscriber?.dc_cust_photo_s3_image || selectedSubscriber?.dc_cust_photo || '',
+                                                    dc_cust_aadhaar_frontside_base64format: selectedSubscriber?.dc_cust_aadhaar_frontside_base64format || selectedSubscriber?.dc_cust_aadhaar_frontside_s3_image || selectedSubscriber?.dc_cust_aadhaar_frontside || '',
+                                                    dc_cust_aadhaar_backside_base64format: selectedSubscriber?.dc_cust_aadhaar_backside_base64format || selectedSubscriber?.dc_cust_aadhaar_backside_s3_image || selectedSubscriber?.dc_cust_aadhaar_backside || '',
                                                     dc_cust_name: selectedSubscriber?.dc_cust_name || selectedSubscriber?.name || selectedSubscriber?.firstname || 'N/A',
                                                     dc_cust_dob: selectedSubscriber?.dc_cust_dob || selectedSubscriber?.dob || null,
                                                     dc_cust_age: selectedSubscriber?.dc_cust_age || selectedSubscriber?.age || null,

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useReducer, useCallback } from 'react
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
+import { dcPathNeeds } from '../../utils/dcFetchPriority';
 
 const DailyCollectionContext = createContext();
 
@@ -712,6 +713,7 @@ export function DailyCollectionProvider({ children }) {
     };
 
     useDcLiveEvents(() => {
+        if (!dcPathNeeds().loans) return;
         fetchLoans(null, { silent: true });
     });
 

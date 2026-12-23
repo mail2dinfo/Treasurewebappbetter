@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route } from 'react-router-dom';
+import Loading from '../Loading';
+import DailyCollectionRouteSync from './DailyCollectionRouteSync';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -17,20 +19,20 @@ import DailyCollectionNavbar from './DailyCollectionNavbar';
 import DailyCollectionAppMenuBar from './DailyCollectionAppMenuBar';
 import { DC_BASE_PATH } from './dailyCollectionMenuItems';
 
-// Daily Collection Admin Pages
-import CompanyManagement from '../../pages/dailyCollection/CompanyManagement';
-import SubscribersPage from '../../pages/dailyCollection/SubscribersPage';
-import ProductManagement from '../../pages/dailyCollection/ProductManagement';
-import LoansPage from '../../pages/dailyCollection/LoansPage';
-import DcLedgerPage from '../../pages/dailyCollection/dcLedgerPage';
-import DayBookPage from '../../pages/dailyCollection/DayBookPage';
-import CollectionsPage from '../../pages/dailyCollection/CollectionsPage';
-import DashboardPage from '../../pages/dailyCollection/DashboardPage';
-import ReportsPage from '../../pages/dailyCollection/ReportsPage';
-import DailyCollectionAdminSettingsPage from '../../pages/dailyCollection/DailyCollectionAdminSettingsPage';
-import MyBillingPage from '../../pages/MyBillingPage';
 import BillingAppGuards from '../BillingAppGuards';
 import PrivateRoute from '../../pages/PrivateRoute';
+
+const CompanyManagement = lazy(() => import('../../pages/dailyCollection/CompanyManagement'));
+const SubscribersPage = lazy(() => import('../../pages/dailyCollection/SubscribersPage'));
+const ProductManagement = lazy(() => import('../../pages/dailyCollection/ProductManagement'));
+const LoansPage = lazy(() => import('../../pages/dailyCollection/LoansPage'));
+const DcLedgerPage = lazy(() => import('../../pages/dailyCollection/dcLedgerPage'));
+const DayBookPage = lazy(() => import('../../pages/dailyCollection/DayBookPage'));
+const CollectionsPage = lazy(() => import('../../pages/dailyCollection/CollectionsPage'));
+const DashboardPage = lazy(() => import('../../pages/dailyCollection/DashboardPage'));
+const ReportsPage = lazy(() => import('../../pages/dailyCollection/ReportsPage'));
+const DailyCollectionAdminSettingsPage = lazy(() => import('../../pages/dailyCollection/DailyCollectionAdminSettingsPage'));
+const MyBillingPage = lazy(() => import('../../pages/MyBillingPage'));
 
 const DailyCollectionAdminLayout = () => {
     return (
@@ -46,12 +48,12 @@ const DailyCollectionAdminLayout = () => {
                             >
                                 <BillingAppGuards>
                                 <div className="min-h-screen bg-gray-50">
-                                    {/* Daily Collection Admin Navbar */}
+                                    <DailyCollectionRouteSync />
                                     <DailyCollectionNavbar />
                                     <DailyCollectionAppMenuBar basePath={DC_BASE_PATH} />
 
-                                    {/* Main Content Area */}
                                     <div className="min-h-[calc(100vh-112px)]">
+                                        <Suspense fallback={<Loading label="Loading..." />}>
                                         <Switch>
                                             {/* Daily Collection User Routes */}
                                         <PrivateRoute exact path="/daily-collection/user" component={DashboardPage} />
@@ -74,6 +76,7 @@ const DailyCollectionAdminLayout = () => {
                                                 <DashboardPage />
                                             </Route>
                                         </Switch>
+                                        </Suspense>
                                     </div>
 
                                     {/* Footer */}

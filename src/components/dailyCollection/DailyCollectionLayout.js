@@ -1,14 +1,17 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Switch, Route } from 'react-router-dom';
 import DailyCollectionNavbar from './DailyCollectionNavbar';
-import DailyCollectionHome from '../../pages/dailyCollection/DailyCollectionHome';
-import CompanyManagement from '../../pages/dailyCollection/CompanyManagement';
-import SubscribersPage from '../../pages/dailyCollection/SubscribersPage';
-import ProductManagement from '../../pages/dailyCollection/ProductManagement';
-import LoansPage from '../../pages/dailyCollection/LoansPage';
 import PrivateRoute from '../../pages/PrivateRoute';
+import Loading from '../Loading';
+import DailyCollectionRouteSync from './DailyCollectionRouteSync';
 import { DailyCollectionProvider } from '../../context/dailyCollection/DailyCollectionContext';
 import { CompanySubscriberProvider } from '../../context/companysubscriber_context';
+
+const DailyCollectionHome = lazy(() => import('../../pages/dailyCollection/DailyCollectionHome'));
+const CompanyManagement = lazy(() => import('../../pages/dailyCollection/CompanyManagement'));
+const SubscribersPage = lazy(() => import('../../pages/dailyCollection/SubscribersPage'));
+const ProductManagement = lazy(() => import('../../pages/dailyCollection/ProductManagement'));
+const LoansPage = lazy(() => import('../../pages/dailyCollection/LoansPage'));
 
 // Placeholder component for future pages
 const PlaceholderPage = () => {
@@ -37,11 +40,11 @@ const DailyCollectionLayout = () => {
         <CompanySubscriberProvider>
             <DailyCollectionProvider>
                 <div className="min-h-screen bg-gray-50">
-                    {/* Daily Collection Navbar */}
+                    <DailyCollectionRouteSync />
                     <DailyCollectionNavbar />
 
-                    {/* Main Content Area */}
                     <div className="min-h-[calc(100vh-128px)]">
+                        <Suspense fallback={<Loading label="Loading..." />}>
                         <Switch>
                             {/* Daily Collection Routes */}
                             <PrivateRoute exact path="/daily-collection/home" component={DailyCollectionHome} />
@@ -59,6 +62,7 @@ const DailyCollectionLayout = () => {
                                 <DailyCollectionHome />
                             </Route>
                         </Switch>
+                        </Suspense>
                     </div>
 
                     {/* Footer */}
