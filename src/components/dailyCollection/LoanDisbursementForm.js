@@ -1,13 +1,20 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import { useUserContext } from '../../context/user_context';
 import { API_BASE_URL } from '../../utils/apiConfig';
+import { downloadReactPdf } from '../../utils/lazyPdf';
+import { useOptionalDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
+import { useOptionalDcLedgerContext } from '../../context/dailyCollection/dcLedgerContext';
 import { FiX, FiSearch, FiDollarSign, FiChevronRight, FiChevronLeft, FiCheck, FiDownload, FiPrinter, FiPhone, FiMail, FiTrendingUp, FiClock, FiPercent, FiShare2, FiUpload, FiFile } from 'react-icons/fi';
-import LoanAgreementPDF from './PDF/LoanAgreementPDF';
 import { uploadImage } from '../../utils/uploadImage';
 
 const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
     const { user } = useUserContext();
+    const dcContext = useOptionalDailyCollectionContext();
+    const ledgerContext = useOptionalDcLedgerContext();
+    const fetchDcCompanies = dcContext?.fetchCompanies;
+    const fetchDcAccounts = ledgerContext?.fetchAccounts;
+    const dcCompanies = dcContext?.companies;
+    const dcLedgerAccounts = ledgerContext?.accounts;
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -33,11 +40,16 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
     const [agreementPreview, setAgreementPreview] = useState(null);
     const [isUploadingAgreement, setIsUploadingAgreement] = useState(false);
     const [agreementUploaded, setAgreementUploaded] = useState(false);
+    const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
     const printRef = useRef();
 
     // Fetch ledger accounts and companies on component mount
     useEffect(() => {
         const fetchLedgerAccounts = async () => {
+            if (fetchDcAccounts) {
+                await fetchDcAccounts();
+                return;
+            }
             if (!user?.results?.token) return;
 
             const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
@@ -63,6 +75,10 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
         };
 
         const fetchCompanies = async () => {
+            if (fetchDcCompanies) {
+                await fetchDcCompanies();
+                return;
+            }
             if (!user?.results?.token) return;
 
             const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
@@ -89,7 +105,15 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
 
         fetchLedgerAccounts();
         fetchCompanies();
-    }, [user]);
+    }, [user, fetchDcAccounts, fetchDcCompanies]);
+
+    useEffect(() => {
+        if (dcCompanies) setCompanies(dcCompanies);
+    }, [dcCompanies]);
+
+    useEffect(() => {
+        if (dcLedgerAccounts) setLedgerAccounts(dcLedgerAccounts);
+    }, [dcLedgerAccounts]);
 
     // Listen for loan deletion events and refresh ledger accounts (to update balances)
     useEffect(() => {
@@ -99,6 +123,10 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
                 console.log('🔄 Loan deleted - refreshing ledger accounts for updated balances');
                 // Refresh ledger accounts to get updated balances
                 const fetchLedgerAccounts = async () => {
+                    if (fetchDcAccounts) {
+                        await fetchDcAccounts({ force: true, silent: true });
+                        return;
+                    }
                     if (!user?.results?.token) return;
                     const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
                     if (!membershipId) return;
@@ -127,7 +155,7 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
         return () => {
             window.removeEventListener('loanDeleted', handleLoanDeleted);
         };
-    }, [user]);
+    }, [user, fetchDcAccounts]);
 
     // Get selected data - Handle both DC subscribers (dc_cust_id) and legacy subscribers (id)
     const selectedSubscriber = subscribers.find(s =>
@@ -524,7 +552,58 @@ const LoanDisbursementForm = ({ products, subscribers, onClose }) => {
     };
 
 
-    // PDF generation is now handled by PDFDownloadLink component with @react-pdf/renderer
+    const handleDownloadAgreementPdf = async () => {
+        if (!disbursedLoan || isDownloadingPdf) return;
+        setIsDownloadingPdf(true);
+        try {
+            const { default: LoanAgreementPDF } = await import('./PDF/LoanAgreementPDF');
+            const pdfSubscriber = {
+                ...selectedSubscriber,
+                dc_cust_photo_base64format: selectedSubscriber?.dc_cust_photo_base64format || selectedSubscriber?.dc_cust_photo_s3_image || selectedSubscriber?.dc_cust_photo || '',
+                dc_cust_aadhaar_frontside_base64format: selectedSubscriber?.dc_cust_aadhaar_frontside_base64format || selectedSubscriber?.dc_cust_aadhaar_frontside_s3_image || selectedSubscriber?.dc_cust_aadhaar_frontside || '',
+                dc_cust_aadhaar_backside_base64format: selectedSubscriber?.dc_cust_aadhaar_backside_base64format || selectedSubscriber?.dc_cust_aadhaar_backside_s3_image || selectedSubscriber?.dc_cust_aadhaar_backside || '',
+                dc_cust_name: selectedSubscriber?.dc_cust_name || selectedSubscriber?.name || selectedSubscriber?.firstname || 'N/A',
+                dc_cust_dob: selectedSubscriber?.dc_cust_dob || selectedSubscriber?.dob || null,
+                dc_cust_age: selectedSubscriber?.dc_cust_age || selectedSubscriber?.age || null,
+                dc_cust_phone: selectedSubscriber?.dc_cust_phone || '',
+                dc_cust_address: selectedSubscriber?.dc_cust_address || selectedSubscriber?.street_name || '',
+                dc_nominee_name: selectedSubscriber?.dc_nominee_name || selectedSubscriber?.nominee || '',
+                dc_nominee_phone: selectedSubscriber?.dc_nominee_phone || ''
+            };
+            const pdfCompany = {
+                company_name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                company_logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                company_logo: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                contact_no: companies?.[0]?.contact_no || '',
+                address: companies?.[0]?.address || '',
+                companyName: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                phone: companies?.[0]?.contact_no || '',
+                email: companies?.[0]?.email || '',
+                district: companies?.[0]?.district || ''
+            };
+            await downloadReactPdf(
+                <LoanAgreementPDF
+                    loanData={{
+                        loan: disbursedLoan.loan,
+                        subscriber: pdfSubscriber,
+                        product: selectedProduct,
+                        receivables: generatedReceivables,
+                        cashInHand: cashInHand,
+                        perCycleDue: perCycleDue
+                    }}
+                    companyData={pdfCompany}
+                />,
+                `loan-agreement-${disbursedLoan?.loan?.id || 'temp'}.pdf`
+            );
+        } catch (error) {
+            console.error('Error downloading loan agreement PDF:', error);
+            alert('Failed to download PDF');
+        } finally {
+            setIsDownloadingPdf(false);
+        }
+    };
 
     // Print function
     const handlePrint = () => {
@@ -1511,77 +1590,20 @@ MyTreasure Finance Hub Team
                             {/* Action Buttons - Only show after database creation */}
                             {disbursedLoan && (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 no-print">
-                                    <PDFDownloadLink
-                                        document={
-                                            (() => {
-                                                // Prepare subscriber data with all fields
-                                                const pdfSubscriber = {
-                                                    ...selectedSubscriber,
-                                                    // Ensure base64 format is available for PDF
-                                                    dc_cust_photo_base64format: selectedSubscriber?.dc_cust_photo_base64format || selectedSubscriber?.dc_cust_photo_s3_image || selectedSubscriber?.dc_cust_photo || '',
-                                                    dc_cust_aadhaar_frontside_base64format: selectedSubscriber?.dc_cust_aadhaar_frontside_base64format || selectedSubscriber?.dc_cust_aadhaar_frontside_s3_image || selectedSubscriber?.dc_cust_aadhaar_frontside || '',
-                                                    dc_cust_aadhaar_backside_base64format: selectedSubscriber?.dc_cust_aadhaar_backside_base64format || selectedSubscriber?.dc_cust_aadhaar_backside_s3_image || selectedSubscriber?.dc_cust_aadhaar_backside || '',
-                                                    dc_cust_name: selectedSubscriber?.dc_cust_name || selectedSubscriber?.name || selectedSubscriber?.firstname || 'N/A',
-                                                    dc_cust_dob: selectedSubscriber?.dc_cust_dob || selectedSubscriber?.dob || null,
-                                                    dc_cust_age: selectedSubscriber?.dc_cust_age || selectedSubscriber?.age || null,
-                                                    dc_cust_phone: selectedSubscriber?.dc_cust_phone || '',
-                                                    dc_cust_address: selectedSubscriber?.dc_cust_address || selectedSubscriber?.street_name || '',
-                                                    dc_nominee_name: selectedSubscriber?.dc_nominee_name || selectedSubscriber?.nominee || '',
-                                                    dc_nominee_phone: selectedSubscriber?.dc_nominee_phone || ''
-                                                };
-
-                                                // Prepare company data with base64 logo
-                                                const pdfCompany = {
-                                                    company_name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                                    company_logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                                    company_logo: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                                    logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                                    contact_no: companies?.[0]?.contact_no || '',
-                                                    address: companies?.[0]?.address || '',
-                                                    companyName: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                                    name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                                    phone: companies?.[0]?.contact_no || '',
-                                                    email: companies?.[0]?.email || '',
-                                                    district: companies?.[0]?.district || ''
-                                                };
-
-                                                console.log('📄 PDF Data Debug:', {
-                                                    subscriber: pdfSubscriber,
-                                                    company: pdfCompany,
-                                                    subscriberPhoto: pdfSubscriber.dc_cust_photo_base64format ? 'Present' : 'Missing',
-                                                    companyLogo: pdfCompany.company_logo_base64format ? 'Present' : 'Missing'
-                                                });
-
-                                                return (
-                                                    <LoanAgreementPDF
-                                                        loanData={{
-                                                            loan: disbursedLoan.loan,
-                                                            subscriber: pdfSubscriber,
-                                                            product: selectedProduct,
-                                                            receivables: generatedReceivables,
-                                                            cashInHand: cashInHand,
-                                                            perCycleDue: perCycleDue
-                                                        }}
-                                                        companyData={pdfCompany}
-                                                    />
-                                                );
-                                            })()
-                                        }
-                                        fileName={`loan-agreement-${disbursedLoan?.loan?.id || 'temp'}.pdf`}
-                                        className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+                                    <button
+                                        type="button"
+                                        onClick={handleDownloadAgreementPdf}
+                                        disabled={isDownloadingPdf}
+                                        className="bg-blue-500 hover:bg-blue-600 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
                                     >
-                                        {({ loading }) => (
-                                            <>
-                                                <FiDownload className="w-5 h-5" />
-                                                <span className="hidden sm:inline">
-                                                    {loading ? 'Preparing PDF...' : 'Download PDF'}
-                                                </span>
-                                                <span className="sm:hidden">
-                                                    {loading ? '...' : 'PDF'}
-                                                </span>
-                                            </>
-                                        )}
-                                    </PDFDownloadLink>
+                                        <FiDownload className="w-5 h-5" />
+                                        <span className="hidden sm:inline">
+                                            {isDownloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
+                                        </span>
+                                        <span className="sm:hidden">
+                                            {isDownloadingPdf ? '...' : 'PDF'}
+                                        </span>
+                                    </button>
                                     <button
                                         onClick={handlePrint}
                                         className="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"

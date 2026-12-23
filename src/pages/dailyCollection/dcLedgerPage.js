@@ -56,7 +56,7 @@ const DcLedgerPage = () => {
             const { accountBalanceUpdates } = event.detail;
             if (accountBalanceUpdates && accountBalanceUpdates.length > 0) {
                 console.log('🔄 Loan deleted - refreshing ledger accounts for updated balances');
-                fetchAccounts();
+                fetchAccounts({ force: true });
             }
         };
 
@@ -72,7 +72,7 @@ const DcLedgerPage = () => {
         if (result.success) {
             setShowAccountForm(false);
             setAccountForm({ account_name: '', opening_balance: '' });
-            fetchAccounts();
+            fetchAccounts({ force: true });
             fetchSummary();
         }
     };
@@ -92,6 +92,7 @@ const DcLedgerPage = () => {
             });
             fetchEntries();
             fetchSummary();
+            fetchAccounts({ force: true, silent: true });
         }
     };
 

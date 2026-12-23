@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useUserContext } from '../../context/user_context';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useDcLiveEvents } from '../../context/dailyCollection/dcLiveEvents_context';
+import { useOptionalDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
+import { useOptionalDcLedgerContext } from '../../context/dailyCollection/dcLedgerContext';
 import { FiFilter, FiMapPin, FiUser, FiSearch, FiRefreshCw, FiAlertCircle, FiDownload, FiCheck, FiX, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import RouteMapModal from '../../components/RouteMapModal';
@@ -80,6 +82,12 @@ const areaNameOf = (row) => String(
 
 const CollectionsPage = ({ collectorScoped = false }) => {
     const { user } = useUserContext();
+    const dcContext = useOptionalDailyCollectionContext();
+    const ledgerContext = useOptionalDcLedgerContext();
+    const fetchDcCompanies = dcContext?.fetchCompanies;
+    const fetchDcAccounts = ledgerContext?.fetchAccounts;
+    const dcCompanies = dcContext?.companies;
+    const dcLedgerAccounts = ledgerContext?.accounts;
     const [receivables, setReceivables] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -250,14 +258,30 @@ const CollectionsPage = ({ collectorScoped = false }) => {
     }, [fetchReceivables]);
 
     useEffect(() => {
-        fetchLedgerAccounts();
-        fetchCompanies();
+        if (fetchDcCompanies) {
+            fetchDcCompanies();
+        } else {
+            fetchCompanies();
+        }
+        if (fetchDcAccounts) {
+            fetchDcAccounts();
+        } else {
+            fetchLedgerAccounts();
+        }
         fetchAreas();
-    }, [fetchCompanies, fetchLedgerAccounts, fetchAreas]);
+    }, [fetchDcCompanies, fetchDcAccounts, fetchCompanies, fetchLedgerAccounts, fetchAreas]);
+
+    useEffect(() => {
+        if (dcCompanies) setCompanies(dcCompanies);
+    }, [dcCompanies]);
+
+    useEffect(() => {
+        if (dcLedgerAccounts) setLedgerAccounts(dcLedgerAccounts);
+    }, [dcLedgerAccounts]);
 
     useDcLiveEvents(() => {
         fetchReceivables({ silent: true });
-        fetchLedgerAccounts();
+        if (!fetchDcAccounts) fetchLedgerAccounts();
     });
 
     // Listen for loan deletion events and refresh ledger accounts (to update balances)
@@ -266,7 +290,8 @@ const CollectionsPage = ({ collectorScoped = false }) => {
             const { accountBalanceUpdates } = event.detail;
             if (accountBalanceUpdates && accountBalanceUpdates.length > 0) {
                 console.log('🔄 Loan deleted - refreshing ledger accounts for updated balances');
-                fetchLedgerAccounts();
+                if (fetchDcAccounts) fetchDcAccounts({ force: true, silent: true });
+                else fetchLedgerAccounts();
             }
         };
 
@@ -274,7 +299,7 @@ const CollectionsPage = ({ collectorScoped = false }) => {
         return () => {
             window.removeEventListener('loanDeleted', handleLoanDeleted);
         };
-    }, [fetchLedgerAccounts]);
+    }, [fetchDcAccounts, fetchLedgerAccounts]);
 
     const filteredReceivables = useMemo(() => {
         let filtered = receivables;
@@ -593,7 +618,8 @@ const CollectionsPage = ({ collectorScoped = false }) => {
                     notes: paymentForm.notes || '',
                 });
                 fetchReceivables({ silent: true });
-                fetchLedgerAccounts();
+                if (fetchDcAccounts) fetchDcAccounts({ force: true, silent: true });
+                else fetchLedgerAccounts();
             } else {
                 const error = await res.json();
                 throw new Error(error.message || 'Payment failed');

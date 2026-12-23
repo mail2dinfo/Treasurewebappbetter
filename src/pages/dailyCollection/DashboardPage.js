@@ -35,6 +35,7 @@ const DashboardPage = () => {
     const [imageError, setImageError] = useState(false);
     const [pageLoading, setPageLoading] = useState(true);
     const [stats, setStats] = useState(emptyStats);
+    const [dashboardCompany, setDashboardCompany] = useState(undefined);
 
     useEffect(() => {
         let cancelled = false;
@@ -43,18 +44,20 @@ const DashboardPage = () => {
             try {
                 const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
                 const token = user?.results?.token;
-                const dashboardPromise = token && membershipId
-                    ? fetch(`${API_BASE_URL}/dc/dashboard?parent_membership_id=${membershipId}`, {
+                const dashboardBody = token && membershipId
+                    ? await fetch(`${API_BASE_URL}/dc/dashboard?parent_membership_id=${membershipId}`, {
                         headers: { Authorization: `Bearer ${token}` },
                     }).then((res) => res.json())
-                    : Promise.resolve({});
-                const [, dashboardBody] = await Promise.all([
-                    fetchCompanies(),
-                    dashboardPromise,
-                ]);
+                    : {};
                 const data = dashboardBody?.results || dashboardBody?.data || dashboardBody || {};
                 if (data.totalSubscribers == null) {
-                    await Promise.all([fetchProducts(), fetchLoans(), fetchSubscribers()]);
+                    await Promise.all([
+                        fetchCompanies(),
+                        fetchProducts(),
+                        fetchLoans(),
+                        fetchSubscribers(),
+                    ]);
+                    if (!cancelled) setDashboardCompany(undefined);
                     return;
                 }
                 if (!cancelled) {
@@ -68,9 +71,19 @@ const DashboardPage = () => {
                         totalCollected: Number(data.totalCollected || 0),
                         totalOutstanding: Number(data.pendingAmount || 0),
                     });
+                    if (Object.prototype.hasOwnProperty.call(data, 'company')) {
+                        setDashboardCompany(data.company || null);
+                    } else {
+                        setDashboardCompany(undefined);
+                        await fetchCompanies();
+                    }
                 }
             } catch (error) {
                 console.error('Error loading daily collection dashboard:', error);
+                if (!cancelled) {
+                    setDashboardCompany(undefined);
+                    await fetchCompanies();
+                }
             } finally {
                 if (!cancelled) setPageLoading(false);
             }
@@ -106,7 +119,7 @@ const DashboardPage = () => {
         });
     }, [pageLoading, stats.totalSubscribers, stats.totalLoans, companies, products, loans, subscribers]);
 
-    const primaryCompany = companies?.[0] || null;
+    const primaryCompany = dashboardCompany !== undefined ? dashboardCompany : (companies?.[0] || null);
 
     useEffect(() => {
         setImageError(false);

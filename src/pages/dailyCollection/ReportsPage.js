@@ -1,14 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 import { useDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
 import { useUserContext } from '../../context/user_context';
 import { API_BASE_URL } from '../../utils/apiConfig';
-import {
-    LoanSummaryReportPDF,
-    DemandReportPDF,
-    OutstandingReportPDF,
-} from '../../components/dailyCollection/PDF';
-import Mypdf from '../../components/PDF/Mypdf';
+import { downloadReactPdf } from '../../utils/lazyPdf';
 import {
     exportLoanSummaryToExcel,
     exportDemandReportToExcel,
@@ -51,6 +45,7 @@ const ReportsPage = () => {
     const [report, setReport] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [filters, setFilters] = useState({
@@ -260,78 +255,92 @@ const ReportsPage = () => {
         dues: String(loan.overdueReceivables || 0),
     }));
 
-    const pdfDocument = () => {
-        const heading = selectedMeta.label;
-        const reportDate = new Date().toISOString().slice(0, 10);
-        if (reportType === 'loan-summary') {
-            return (
-                <LoanSummaryReportPDF
-                    heading={heading}
-                    companyData={companyData}
-                    reportDate={reportDate}
-                    summaryData={data}
-                    tableHeaders={[
-                        { title: 'Customer', value: 'customerName' },
-                        { title: 'Product', value: 'productName' },
-                        { title: 'Principal', value: 'principalAmount' },
-                        { title: 'Collected', value: 'collectedAmount' },
-                        { title: 'Outstanding', value: 'outstanding' },
-                        { title: 'Status', value: 'status' },
-                    ]}
-                    tableData={loanSummaryPdfRows}
-                />
-            );
+    const handleDownloadPdf = async () => {
+        if (rows.length === 0 || isDownloadingPdf) return;
+        setIsDownloadingPdf(true);
+        try {
+            const heading = selectedMeta.label;
+            const reportDate = new Date().toISOString().slice(0, 10);
+            let documentNode;
+            if (reportType === 'loan-summary') {
+                const { LoanSummaryReportPDF } = await import('../../components/dailyCollection/PDF');
+                documentNode = (
+                    <LoanSummaryReportPDF
+                        heading={heading}
+                        companyData={companyData}
+                        reportDate={reportDate}
+                        summaryData={data}
+                        tableHeaders={[
+                            { title: 'Customer', value: 'customerName' },
+                            { title: 'Product', value: 'productName' },
+                            { title: 'Principal', value: 'principalAmount' },
+                            { title: 'Collected', value: 'collectedAmount' },
+                            { title: 'Outstanding', value: 'outstanding' },
+                            { title: 'Status', value: 'status' },
+                        ]}
+                        tableData={loanSummaryPdfRows}
+                    />
+                );
+            } else if (reportType === 'demand-report') {
+                const { DemandReportPDF } = await import('../../components/dailyCollection/PDF');
+                documentNode = (
+                    <DemandReportPDF
+                        heading={heading}
+                        companyData={companyData}
+                        reportDate={reportDate}
+                        summaryData={data}
+                        tableHeaders={[
+                            { title: 'Customer', value: 'customerName' },
+                            { title: 'Phone', value: 'customerPhone' },
+                            { title: 'Product', value: 'productName' },
+                            { title: 'Due', value: 'dueAmount' },
+                        ]}
+                        tableData={demandPdfRows}
+                    />
+                );
+            } else if (reportType === 'outstanding-report') {
+                const { OutstandingReportPDF } = await import('../../components/dailyCollection/PDF');
+                documentNode = (
+                    <OutstandingReportPDF
+                        heading={heading}
+                        companyData={companyData}
+                        reportDate={reportDate}
+                        summaryData={data}
+                        tableHeaders={[
+                            { title: 'Customer', value: 'customerName' },
+                            { title: 'Phone', value: 'customerPhone' },
+                            { title: 'Product', value: 'productName' },
+                            { title: 'Outstanding', value: 'outstanding' },
+                            { title: 'Future due', value: 'futureDue' },
+                        ]}
+                        tableData={outstandingPdfRows}
+                    />
+                );
+            } else {
+                const { default: Mypdf } = await import('../../components/PDF/Mypdf');
+                documentNode = (
+                    <Mypdf
+                        heading="Overdue Report"
+                        companyData={companyData}
+                        tableHeaders={[
+                            { title: 'Customer', value: 'customer' },
+                            { title: 'Phone', value: 'phone' },
+                            { title: 'Product', value: 'product' },
+                            { title: 'Overdue', value: 'overdue' },
+                            { title: 'Days', value: 'days' },
+                            { title: 'Missed dues', value: 'dues' },
+                        ]}
+                        tableData={overduePdfRows}
+                    />
+                );
+            }
+            await downloadReactPdf(documentNode, `${reportType}-${reportDate}.pdf`);
+        } catch (pdfError) {
+            console.error('Error downloading report PDF:', pdfError);
+            alert('Failed to download PDF');
+        } finally {
+            setIsDownloadingPdf(false);
         }
-        if (reportType === 'demand-report') {
-            return (
-                <DemandReportPDF
-                    heading={heading}
-                    companyData={companyData}
-                    reportDate={reportDate}
-                    summaryData={data}
-                    tableHeaders={[
-                        { title: 'Customer', value: 'customerName' },
-                        { title: 'Phone', value: 'customerPhone' },
-                        { title: 'Product', value: 'productName' },
-                        { title: 'Due', value: 'dueAmount' },
-                    ]}
-                    tableData={demandPdfRows}
-                />
-            );
-        }
-        if (reportType === 'outstanding-report') {
-            return (
-                <OutstandingReportPDF
-                    heading={heading}
-                    companyData={companyData}
-                    reportDate={reportDate}
-                    summaryData={data}
-                    tableHeaders={[
-                        { title: 'Customer', value: 'customerName' },
-                        { title: 'Phone', value: 'customerPhone' },
-                        { title: 'Product', value: 'productName' },
-                        { title: 'Outstanding', value: 'outstanding' },
-                        { title: 'Future due', value: 'futureDue' },
-                    ]}
-                    tableData={outstandingPdfRows}
-                />
-            );
-        }
-        return (
-            <Mypdf
-                heading="Overdue Report"
-                companyData={companyData}
-                tableHeaders={[
-                    { title: 'Customer', value: 'customer' },
-                    { title: 'Phone', value: 'phone' },
-                    { title: 'Product', value: 'product' },
-                    { title: 'Overdue', value: 'overdue' },
-                    { title: 'Days', value: 'days' },
-                    { title: 'Missed dues', value: 'dues' },
-                ]}
-                tableData={overduePdfRows}
-            />
-        );
     };
 
     return (
@@ -361,22 +370,15 @@ const ReportsPage = () => {
                             Excel
                         </button>
                         {rows.length > 0 && (
-                            <PDFDownloadLink
-                                key={`${reportType}-${report?.generatedAt || rows.length}`}
-                                document={pdfDocument()}
-                                fileName={`${reportType}-${new Date().toISOString().slice(0, 10)}.pdf`}
-                                className="inline-flex"
+                            <button
+                                type="button"
+                                onClick={handleDownloadPdf}
+                                disabled={isDownloadingPdf}
+                                className="bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white px-4 py-2.5 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
                             >
-                                {({ loading: pdfLoading }) => (
-                                    <button
-                                        type="button"
-                                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-                                    >
-                                        <FiDownload className="w-4 h-4" />
-                                        {pdfLoading ? 'Preparing PDF…' : 'PDF'}
-                                    </button>
-                                )}
-                            </PDFDownloadLink>
+                                <FiDownload className="w-4 h-4" />
+                                {isDownloadingPdf ? 'Preparing PDF…' : 'PDF'}
+                            </button>
                         )}
                     </div>
                 </div>

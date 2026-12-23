@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback, useEffect, useRef } from 'react';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
@@ -54,12 +54,17 @@ function dcSubscriberReducer(state, action) {
 export function DcSubscriberProvider({ children }) {
     const [state, dispatch] = useReducer(dcSubscriberReducer, initialState);
     const { user } = useUserContext();
+    const subscribersLoadedRef = useRef(false);
+
+    useEffect(() => {
+        subscribersLoadedRef.current = false;
+    }, [user?.results?.token]);
 
     // Fetch all subscribers by membership
-    const fetchSubscribers = useCallback(async ({ silent = false } = {}) => {
-        console.log('=== FETCH DC SUBSCRIBERS START ===');
-        console.log('User token:', user?.results?.token ? 'Present' : 'Missing');
-        console.log('API Base URL:', API_BASE_URL);
+    const fetchSubscribers = useCallback(async ({ silent = false, force = false } = {}) => {
+        if (!force && subscribersLoadedRef.current) {
+            return { success: true, cached: true };
+        }
 
         if (!silent) dispatch({ type: 'SET_LOADING', payload: true });
 
@@ -106,7 +111,7 @@ export function DcSubscriberProvider({ children }) {
 
             dispatch({ type: 'SET_SUBSCRIBERS', payload: data.results?.subscribers || data.results || [] });
             dispatch({ type: 'CLEAR_ERROR' });
-            console.log('=== FETCH DC SUBSCRIBERS END ===');
+            subscribersLoadedRef.current = true;
             return { success: true };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -267,7 +272,7 @@ export function DcSubscriberProvider({ children }) {
 
     useDcLiveEvents(() => {
         if (!dcPathNeeds().subscribers) return;
-        fetchSubscribers({ silent: true });
+        fetchSubscribers({ silent: true, force: true });
     });
 
     const value = {

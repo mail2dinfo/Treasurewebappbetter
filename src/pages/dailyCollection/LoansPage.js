@@ -100,7 +100,7 @@ const LoansPage = () => {
 
     const handleCloseLoanForm = () => {
         setShowLoanForm(false);
-        fetchLoans(); // Refresh list
+        fetchLoans(null, { force: true });
     };
 
     const handleDownloadAgreement = async (loan) => {
@@ -366,7 +366,7 @@ const LoansPage = () => {
                                 <button
                                     onClick={() => {
                                         clearError();
-                                        fetchLoans();
+                                        fetchLoans(null, { force: true });
                                     }}
                                     className="mt-2 text-sm text-red-600 hover:text-red-800 underline"
                                 >
@@ -753,12 +753,12 @@ const LoansPage = () => {
                         onClose={() => {
                             setShowLoanDetails(false);
                             setSelectedLoan(null);
-                            fetchLoans();
+                            fetchLoans(null, { force: true });
                         }}
                         onForeclosed={() => {
                             setShowLoanDetails(false);
                             setSelectedLoan(null);
-                            fetchLoans();
+                            fetchLoans(null, { force: true });
                         }}
                     />
                     </Suspense>

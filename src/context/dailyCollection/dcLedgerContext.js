@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback, useEffect, useRef } from 'react';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
@@ -60,11 +60,17 @@ function dcLedgerReducer(state, action) {
 export function DcLedgerProvider({ children }) {
     const [state, dispatch] = useReducer(dcLedgerReducer, initialState);
     const { user } = useUserContext();
+    const accountsLoadedRef = useRef(false);
+
+    useEffect(() => {
+        accountsLoadedRef.current = false;
+    }, [user?.results?.token]);
 
     // Fetch all ledger accounts
-    const fetchAccounts = useCallback(async ({ silent = false } = {}) => {
-        console.log('=== FETCH DC LEDGER ACCOUNTS START ===');
-        console.log('User token:', user?.results?.token ? 'Present' : 'Missing');
+    const fetchAccounts = useCallback(async ({ silent = false, force = false } = {}) => {
+        if (!force && accountsLoadedRef.current) {
+            return { success: true, cached: true };
+        }
 
         if (!user?.results?.token) {
             console.log('❌ User not authenticated');
@@ -109,7 +115,7 @@ export function DcLedgerProvider({ children }) {
 
             dispatch({ type: 'SET_ACCOUNTS', payload: data.results || [] });
             dispatch({ type: 'CLEAR_ERROR' });
-            console.log('=== FETCH DC LEDGER ACCOUNTS END ===');
+            accountsLoadedRef.current = true;
             return { success: true };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -256,6 +262,7 @@ export function DcLedgerProvider({ children }) {
             }
 
             dispatch({ type: 'ADD_ENTRY', payload: result.results });
+            accountsLoadedRef.current = false;
             return { success: true, data: result.results };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -463,7 +470,7 @@ export function DcLedgerProvider({ children }) {
 
     useDcLiveEvents(() => {
         if (!dcPathNeeds().ledgerAccounts) return;
-        fetchAccounts({ silent: true });
+        fetchAccounts({ silent: true, force: true });
     });
 
     return (
@@ -480,3 +487,5 @@ export const useDcLedgerContext = () => {
     }
     return context;
 };
+
+export const useOptionalDcLedgerContext = () => useContext(DcLedgerContext) || null;

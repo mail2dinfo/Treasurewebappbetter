@@ -113,7 +113,7 @@ const SubscribersPage = () => {
                 );
                 setShowForm(false);
                 setEditingSubscriber(null);
-                fetchSubscribers(); // Refresh list
+                fetchSubscribers({ force: true });
             } else {
                 toast.error(result.error || `Failed to ${editingSubscriber ? 'update' : 'create'} subscriber`);
             }

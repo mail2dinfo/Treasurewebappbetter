@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback, useEffect, useRef } from 'react';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { useUserContext } from '../user_context';
 import { useDcLiveEvents } from './dcLiveEvents_context';
@@ -102,15 +102,23 @@ function dailyCollectionReducer(state, action) {
 export function DailyCollectionProvider({ children }) {
     const [state, dispatch] = useReducer(dailyCollectionReducer, initialState);
     const { user } = useUserContext();
+    const companiesLoadedRef = useRef(false);
+    const productsLoadedRef = useRef(false);
+    const loansLoadedKeyRef = useRef(null);
+
+    useEffect(() => {
+        companiesLoadedRef.current = false;
+        productsLoadedRef.current = false;
+        loansLoadedKeyRef.current = null;
+    }, [user?.results?.token]);
 
     // Fetch all companies
-    const fetchCompanies = useCallback(async () => {
-        console.log('=== FETCH COMPANIES START ===');
-        console.log('User token:', user?.results?.token ? 'Present' : 'Missing');
-        console.log('API Base URL:', API_BASE_URL);
+    const fetchCompanies = useCallback(async ({ force = false } = {}) => {
+        if (!force && companiesLoadedRef.current) {
+            return { success: true, cached: true };
+        }
 
         if (!user?.results?.token) {
-            console.log('❌ User not authenticated');
             return { success: false, error: "User not authenticated" };
         }
 
@@ -152,8 +160,8 @@ export function DailyCollectionProvider({ children }) {
             console.log('Companies from API:', data.results);
 
             dispatch({ type: 'SET_COMPANIES', payload: data.results || [] });
-            dispatch({ type: 'CLEAR_ERROR' }); // Clear any previous errors
-            console.log('=== FETCH COMPANIES END ===');
+            dispatch({ type: 'CLEAR_ERROR' });
+            companiesLoadedRef.current = true;
             return { success: true };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -201,6 +209,7 @@ export function DailyCollectionProvider({ children }) {
             }
 
             dispatch({ type: 'ADD_COMPANY', payload: result.results });
+            companiesLoadedRef.current = true;
             return { success: true, data: result.results };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -284,18 +293,12 @@ export function DailyCollectionProvider({ children }) {
     };
 
     // Fetch all products
-    const fetchProducts = useCallback(async () => {
-        console.log('=== FETCH PRODUCTS START ===');
-        console.log('User token:', user?.results?.token ? 'Present' : 'Missing');
-        console.log('API Base URL:', API_BASE_URL);
-        console.log('Full user object:', user);
-        console.log('User results:', user?.results);
-        console.log('User accounts:', user?.results?.userAccounts);
-        console.log('First account:', user?.results?.userAccounts?.[0]);
-        console.log('Parent membership ID:', user?.results?.userAccounts?.[0]?.parent_membership_id);
+    const fetchProducts = useCallback(async ({ force = false } = {}) => {
+        if (!force && productsLoadedRef.current) {
+            return { success: true, cached: true };
+        }
 
         if (!user?.results?.token) {
-            console.log('❌ User not authenticated');
             return { success: false, error: "User not authenticated" };
         }
 
@@ -342,8 +345,8 @@ export function DailyCollectionProvider({ children }) {
             console.log('Products from API:', data.results);
 
             dispatch({ type: 'SET_PRODUCTS', payload: data.results || [] });
-            dispatch({ type: 'CLEAR_ERROR' }); // Clear any previous errors
-            console.log('=== FETCH PRODUCTS END ===');
+            dispatch({ type: 'CLEAR_ERROR' });
+            productsLoadedRef.current = true;
             return { success: true };
         } catch (error) {
             const errorMessage = error.message || "Unknown error occurred";
@@ -500,10 +503,11 @@ export function DailyCollectionProvider({ children }) {
     };
 
     // Fetch all loans
-    const fetchLoans = useCallback(async (status = null, { silent = false } = {}) => {
-        console.log('=== FETCH LOANS START ===');
-        console.log('Status parameter:', status);
-        console.log('User token:', user?.results?.token ? 'Present' : 'Missing');
+    const fetchLoans = useCallback(async (status = null, { silent = false, force = false } = {}) => {
+        const cacheKey = String(status || '');
+        if (!force && loansLoadedKeyRef.current === cacheKey) {
+            return { success: true, cached: true };
+        }
 
         try {
             if (!silent) dispatch({ type: 'SET_LOADING', payload: true });
@@ -566,7 +570,7 @@ export function DailyCollectionProvider({ children }) {
             }
 
             dispatch({ type: 'SET_LOANS', payload: response.data.results || [] });
-            console.log('=== FETCH LOANS END ===');
+            loansLoadedKeyRef.current = cacheKey;
             return { success: true };
         } catch (error) {
             const errorMessage = error.response?.data?.message || error.message;
@@ -684,7 +688,7 @@ export function DailyCollectionProvider({ children }) {
             dispatch({ type: 'DELETE_LOAN', payload: loanId });
 
             // Refresh loans list to ensure UI is up to date
-            await fetchLoans();
+            await fetchLoans(null, { force: true });
 
             // Trigger day book refresh event for any open day book tabs
             // This ensures UI updates immediately after loan deletion
@@ -714,7 +718,7 @@ export function DailyCollectionProvider({ children }) {
 
     useDcLiveEvents(() => {
         if (!dcPathNeeds().loans) return;
-        fetchLoans(null, { silent: true });
+        fetchLoans(null, { silent: true, force: true });
     });
 
     const value = {
@@ -753,4 +757,6 @@ export const useDailyCollectionContext = () => {
     }
     return context;
 };
+
+export const useOptionalDailyCollectionContext = () => useContext(DailyCollectionContext) || null;
 

@@ -1,15 +1,14 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { PDFDownloadLink } from '@react-pdf/renderer';
+import React, { useEffect, useState } from 'react';
 import { useDailyCollectionContext } from '../../context/dailyCollection/DailyCollectionContext';
 import { useUserContext } from '../../context/user_context';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { uploadImage } from '../../utils/uploadImage';
+import { downloadReactPdf } from '../../utils/lazyPdf';
 import { FiX, FiUser, FiCalendar, FiDollarSign, FiCheckCircle, FiAlertCircle, FiTrash2, FiUpload, FiFile, FiCheck, FiDownload } from 'react-icons/fi';
-import LoanAgreementPDF from './PDF/LoanAgreementPDF';
 import Loading from '../Loading';
 
 const LoanDetails = ({ loan, onClose, onForeclosed }) => {
-    const { getLoanDetails, deleteLoan } = useDailyCollectionContext();
+    const { getLoanDetails, deleteLoan, companies, fetchCompanies } = useDailyCollectionContext();
     const { user } = useUserContext();
     const [loanData, setLoanData] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -23,8 +22,8 @@ const LoanDetails = ({ loan, onClose, onForeclosed }) => {
     const [uploadSuccess, setUploadSuccess] = useState(false);
     const [uploadError, setUploadError] = useState(null);
     const [showUploadDialog, setShowUploadDialog] = useState(false);
-    const [companies, setCompanies] = useState([]);
     const [showForeclose, setShowForeclose] = useState(false);
+    const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
     const [ledgerAccounts, setLedgerAccounts] = useState([]);
     const [isForeclosing, setIsForeclosing] = useState(false);
     const [forecloseError, setForecloseError] = useState('');
@@ -34,32 +33,6 @@ const LoanDetails = ({ loan, onClose, onForeclosed }) => {
         paymentDate: new Date().toISOString().split('T')[0],
         notes: '',
     });
-
-    // Fetch companies for PDF generation
-    const fetchCompanies = useCallback(async () => {
-        if (!user?.results?.token) return;
-
-        const membershipId = user?.results?.userAccounts?.[0]?.parent_membership_id;
-        if (!membershipId) return;
-
-        try {
-            const url = `${API_BASE_URL}/dc/companies?parent_membership_id=${membershipId}`;
-            const res = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    Authorization: `Bearer ${user.results.token}`,
-                    "Content-Type": "application/json",
-                },
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                setCompanies(data.results || []);
-            }
-        } catch (error) {
-            console.error('Error fetching companies:', error);
-        }
-    }, [user]);
 
     useEffect(() => {
         loadLoanDetails();
@@ -285,6 +258,64 @@ const LoanDetails = ({ loan, onClose, onForeclosed }) => {
         return sum + paidAmount;
     }, 0);
 
+    const handleDownloadAgreementPdf = async () => {
+        if (!loanInfo || isDownloadingPdf) return;
+        setIsDownloadingPdf(true);
+        try {
+            const { default: LoanAgreementPDF } = await import('./PDF/LoanAgreementPDF');
+            const pdfSubscriber = {
+                ...loanInfo.subscriber,
+                dc_cust_photo_base64format: loanInfo.subscriber?.dc_cust_photo_base64format || loanInfo.subscriber?.dc_cust_photo_s3_image || loanInfo.subscriber?.dc_cust_photo || '',
+                dc_cust_aadhaar_frontside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_frontside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_frontside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_frontside || '',
+                dc_cust_aadhaar_backside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_backside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_backside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_backside || '',
+                dc_cust_name: loanInfo.subscriber?.dc_cust_name || loanInfo.subscriber?.name || loanInfo.subscriber?.firstname || 'N/A',
+                dc_cust_dob: loanInfo.subscriber?.dc_cust_dob || loanInfo.subscriber?.dob || null,
+                dc_cust_age: loanInfo.subscriber?.dc_cust_age || loanInfo.subscriber?.age || null,
+                dc_cust_phone: loanInfo.subscriber?.dc_cust_phone || '',
+                dc_cust_address: loanInfo.subscriber?.dc_cust_address || loanInfo.subscriber?.street_name || '',
+                dc_nominee_name: loanInfo.subscriber?.dc_nominee_name || loanInfo.subscriber?.nominee || '',
+                dc_nominee_phone: loanInfo.subscriber?.dc_nominee_phone || ''
+            };
+            const pdfCompany = {
+                company_name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                company_logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                company_logo: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
+                contact_no: companies?.[0]?.contact_no || '',
+                address: companies?.[0]?.address || '',
+                companyName: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
+                phone: companies?.[0]?.contact_no || '',
+                email: companies?.[0]?.email || '',
+                district: companies?.[0]?.district || ''
+            };
+            const principalAmount = parseFloat(loanInfo.principal_amount || 0);
+            const interestRate = parseFloat(loanInfo.product?.interest_rate || 0);
+            const interestAmount = (principalAmount * interestRate) / 100;
+            const cashInHand = (principalAmount - interestAmount).toFixed(2);
+            const perCycleDue = loanInfo.daily_due_amount || (principalAmount / (loanInfo.product?.duration || 1)).toFixed(2);
+            await downloadReactPdf(
+                <LoanAgreementPDF
+                    loanData={{
+                        loan: loanInfo,
+                        subscriber: pdfSubscriber,
+                        product: loanInfo.product,
+                        receivables: receivables,
+                        cashInHand: cashInHand,
+                        perCycleDue: perCycleDue
+                    }}
+                    companyData={pdfCompany}
+                />,
+                `loan-agreement-${loanInfo?.id || 'temp'}.pdf`
+            );
+        } catch (error) {
+            console.error('Error downloading loan agreement PDF:', error);
+            alert('Failed to download PDF');
+        } finally {
+            setIsDownloadingPdf(false);
+        }
+    };
+
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 overflow-y-auto" style={{ zIndex: 9999 }}>
             <div className="bg-white rounded-xl shadow-2xl w-full h-full max-h-[95vh] my-2 flex flex-col">
@@ -297,74 +328,15 @@ const LoanDetails = ({ loan, onClose, onForeclosed }) => {
                     <div className="flex flex-wrap items-center gap-2">
                         {/* Download PDF Button */}
                         {loanInfo && loanInfo.subscriber && loanInfo.product && companies.length > 0 && (
-                            <PDFDownloadLink
-                                document={
-                                    (() => {
-                                        // Prepare subscriber data with all fields (similar to LoanDisbursementForm)
-                                        const pdfSubscriber = {
-                                            ...loanInfo.subscriber,
-                                            // Ensure base64 format is available for PDF
-                                            dc_cust_photo_base64format: loanInfo.subscriber?.dc_cust_photo_base64format || loanInfo.subscriber?.dc_cust_photo_s3_image || loanInfo.subscriber?.dc_cust_photo || '',
-                                            dc_cust_aadhaar_frontside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_frontside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_frontside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_frontside || '',
-                                            dc_cust_aadhaar_backside_base64format: loanInfo.subscriber?.dc_cust_aadhaar_backside_base64format || loanInfo.subscriber?.dc_cust_aadhaar_backside_s3_image || loanInfo.subscriber?.dc_cust_aadhaar_backside || '',
-                                            dc_cust_name: loanInfo.subscriber?.dc_cust_name || loanInfo.subscriber?.name || loanInfo.subscriber?.firstname || 'N/A',
-                                            dc_cust_dob: loanInfo.subscriber?.dc_cust_dob || loanInfo.subscriber?.dob || null,
-                                            dc_cust_age: loanInfo.subscriber?.dc_cust_age || loanInfo.subscriber?.age || null,
-                                            dc_cust_phone: loanInfo.subscriber?.dc_cust_phone || '',
-                                            dc_cust_address: loanInfo.subscriber?.dc_cust_address || loanInfo.subscriber?.street_name || '',
-                                            dc_nominee_name: loanInfo.subscriber?.dc_nominee_name || loanInfo.subscriber?.nominee || '',
-                                            dc_nominee_phone: loanInfo.subscriber?.dc_nominee_phone || ''
-                                        };
-
-                                        // Prepare company data with base64 logo
-                                        const pdfCompany = {
-                                            company_name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                            company_logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                            company_logo: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                            logo_base64format: companies?.[0]?.company_logo_base64format || companies?.[0]?.company_logo || '',
-                                            contact_no: companies?.[0]?.contact_no || '',
-                                            address: companies?.[0]?.address || '',
-                                            companyName: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                            name: companies?.[0]?.company_name || 'MyTreasure Finance Hub',
-                                            phone: companies?.[0]?.contact_no || '',
-                                            email: companies?.[0]?.email || '',
-                                            district: companies?.[0]?.district || ''
-                                        };
-
-                                        // Calculate cash in hand (principal - interest)
-                                        const principalAmount = parseFloat(loanInfo.principal_amount || 0);
-                                        const interestRate = parseFloat(loanInfo.product?.interest_rate || 0);
-                                        const interestAmount = (principalAmount * interestRate) / 100;
-                                        const cashInHand = (principalAmount - interestAmount).toFixed(2);
-
-                                        // Calculate per cycle due
-                                        const perCycleDue = loanInfo.daily_due_amount || (principalAmount / (loanInfo.product?.duration || 1)).toFixed(2);
-
-                                        return (
-                                            <LoanAgreementPDF
-                                                loanData={{
-                                                    loan: loanInfo,
-                                                    subscriber: pdfSubscriber,
-                                                    product: loanInfo.product,
-                                                    receivables: receivables,
-                                                    cashInHand: cashInHand,
-                                                    perCycleDue: perCycleDue
-                                                }}
-                                                companyData={pdfCompany}
-                                            />
-                                        );
-                                    })()
-                                }
-                                fileName={`loan-agreement-${loanInfo?.id || 'temp'}.pdf`}
-                                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
+                            <button
+                                type="button"
+                                onClick={handleDownloadAgreementPdf}
+                                disabled={isDownloadingPdf}
+                                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-60 text-white rounded-lg transition-colors flex items-center gap-2"
                             >
-                                {({ loading }) => (
-                                    <>
-                                        <FiDownload className="w-4 h-4" />
-                                        {loading ? 'Preparing PDF...' : 'Download PDF'}
-                                    </>
-                                )}
-                            </PDFDownloadLink>
+                                <FiDownload className="w-4 h-4" />
+                                {isDownloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
+                            </button>
                         )}
                         <button
                             onClick={() => {

@@ -2,21 +2,15 @@ const pathOf = (pathname) => String(pathname || "");
 
 export const dcPathNeeds = (pathname = typeof window !== "undefined" ? window.location.pathname : "") => {
   const path = pathOf(pathname);
-  const dashboard = /\/daily-collection\/(user)?\/?$/.test(path)
-    || path.includes("/daily-collection/user/home")
-    || path.includes("/daily-collection/user/dashboard")
-    || path.includes("/daily-collection/home")
-    || path.includes("/daily-collection/collector/dashboard");
 
   return {
     companies:
-      dashboard
-      || path.includes("/companies")
+      path.includes("/companies")
       || path.includes("/company")
       || path.includes("/collections")
       || path.includes("/reports")
       || path.includes("/loans"),
-    products: dashboard || path.includes("/products") || path.includes("/loans"),
+    products: path.includes("/products") || path.includes("/loans"),
     loans: path.includes("/loans"),
     subscribers:
       path.includes("/subscribers")
