@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import Modal from 'react-modal';
-import { API_BASE_URL } from '../utils/apiConfig';
+import { API_BASE_URL, readApiResponse } from '../utils/apiConfig';
 import { useUserContext } from '../context/user_context';
+import { usePlatformAccess } from '../context/platformAccess_context';
+import { useOptionalReceivablesContext } from '../context/receivables_context';
 import { FiDownload } from 'react-icons/fi';
 import { FaPlus, FaMinus, FaWhatsapp } from "react-icons/fa";
 import { PDFDownloadLink } from '@react-pdf/renderer';
@@ -13,15 +15,20 @@ import { useGroupDetailsContext } from "../context/group_context";
 import Loading from './Loading';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
 
-const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) => {
+const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '', onReceiptRolledBack }) => {
     const { groupId } = useParams();
     const { data } = useGroupDetailsContext();
     const [selectedSubscriber, setSelectedSubscriber] = useState(null);
     const [subscriberData, setSubscriberData] = useState(null);
     const { user } = useUserContext();
+    const platform = usePlatformAccess();
+    const receivablesContext = useOptionalReceivablesContext();
     const [modalLoading, setModalLoading] = useState(false);
     const [pdfData, setPdfData] = useState(null);
     const [listPdfData, setListPdfData] = useState(null);
+    const [rollingBackId, setRollingBackId] = useState(null);
+    const enforceReceivableAccess = platform?.isAvailable && !platform.isOwner;
+    const canRollbackReceipt = !enforceReceivableAccess || platform.hasPermission('chit_receivables_pay');
 
     const [expandedRowIndex, setExpandedRowIndex] = useState(null); // ✅ new state
 
@@ -54,37 +61,50 @@ const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) =
         }
     }, [data]);
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                if (selectedSubscriber) {
-                    setModalLoading(true);
-                    const apiUrl = `${API_BASE_URL}/groups/${groupId}/customer-due/${selectedSubscriber.subscriber_id}`;
+    const fetchSubscriberDue = async (subscriber, { silent = false } = {}) => {
+        if (!subscriber?.subscriber_id) return;
+        try {
+            if (!silent) setModalLoading(true);
+            const apiUrl = `${API_BASE_URL}/groups/${groupId}/customer-due/${subscriber.subscriber_id}`;
 
-                    const response = await fetch(apiUrl, {
-                        method: 'GET',
-                        headers: {
-                            'Authorization': `Bearer ${user?.results?.token}`,
-                            'Content-Type': 'application/json',
-                        },
-                    });
+            const response = await fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${user?.results?.token}`,
+                    'Content-Type': 'application/json',
+                },
+            });
 
-                    if (response.ok) {
-                        const data = await response.json();
-                        setSubscriberData(data.results.groupsWiseSubscriberResult);
-                    }
-                }
-            } catch (error) {
-                console.error('Error fetching data:', error);
-            } finally {
-                setModalLoading(false);
+            if (response.ok) {
+                const data = await response.json();
+                setSubscriberData(data.results.groupsWiseSubscriberResult);
             }
-        };
-
-        if (selectedSubscriber) {
-            fetchData();
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        } finally {
+            if (!silent) setModalLoading(false);
         }
-    }, [selectedSubscriber, groupId, user]);
+    };
+
+    useEffect(() => {
+        if (selectedSubscriber) {
+            fetchSubscriberDue(selectedSubscriber);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedSubscriber?.subscriber_id, groupId, user]);
+
+    useEffect(() => {
+        if (!selectedSubscriber?.subscriber_id || !items?.length) return;
+        const next = items.find((item) => item.subscriber_id === selectedSubscriber.subscriber_id);
+        if (!next) return;
+        if (
+            next.total_paid_amount !== selectedSubscriber.total_paid_amount
+            || next.total_outstanding_balance !== selectedSubscriber.total_outstanding_balance
+            || next.total_supposed_to_pay !== selectedSubscriber.total_supposed_to_pay
+        ) {
+            setSelectedSubscriber(next);
+        }
+    }, [items, selectedSubscriber]);
 
     const openModal = (subscriber) => {
         setSelectedSubscriber(subscriber);
@@ -233,6 +253,36 @@ const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) =
 
         const url = `https://api.whatsapp.com/send?phone=${subscriberPhone}&text=${encodeURIComponent(message)}`;
         window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const rollbackReceipt = async (payment) => {
+        if (!payment?.id || rollingBackId) return;
+        const confirmed = window.confirm(
+            `Rollback bill ${payment.id} of ${formatBillAmount(payment.payment_amount)} (${payment.payment_method || 'payment'})? The receipt will be deleted and the due will show again on Receivables.`
+        );
+        if (!confirmed) return;
+
+        try {
+            setRollingBackId(payment.id);
+            const response = await fetch(`${API_BASE_URL}/receipts/${payment.id}/rollback`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${user?.results?.token}`,
+                    'Content-Type': 'application/json',
+                },
+            });
+            await readApiResponse(response);
+            toast.success(`Bill ${payment.id} rolled back. Due is restored.`);
+            await fetchSubscriberDue(selectedSubscriber, { silent: true });
+            if (onReceiptRolledBack) {
+                await onReceiptRolledBack();
+            }
+            receivablesContext?.fetchReceivables?.({ silent: true });
+        } catch (error) {
+            toast.error(error.message || 'Could not roll back this receipt.');
+        } finally {
+            setRollingBackId(null);
+        }
     };
 
     const sumField = (field) =>
@@ -466,7 +516,7 @@ const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) =
                                                                 {/* Expanded Payments */}
                                                                 {expandedRowIndex === index && paymentsOf(item).length > 0 && (
                                                                     <tr>
-                                                                        <td colSpan="6" className="bg-gray-50 p-0">
+                                                                        <td colSpan="5" className="bg-gray-50 p-0">
                                                                             <div className="p-4">
                                                                                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                                                                                     <div className="overflow-x-auto">
@@ -480,6 +530,9 @@ const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) =
                                                                                                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Method</th>
                                                                                                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Download</th>
                                                                                                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">WhatsApp</th>
+                                                                                                    {canRollbackReceipt ? (
+                                                                                                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Rollback</th>
+                                                                                                    ) : null}
                                                                                                 </tr>
                                                                                             </thead>
                                                                                             <tbody>
@@ -551,6 +604,18 @@ const GroupSubscriberWiseDataList = ({ items, groupName: groupNameProp = '' }) =
                                                                                 Send bill to subscriber
                                                                             </button>
                                                                                                         </td>
+                                                                                                        {canRollbackReceipt ? (
+                                                                                                            <td className="px-3 py-2">
+                                                                                                                <button
+                                                                                                                    type="button"
+                                                                                                                    onClick={() => rollbackReceipt(p)}
+                                                                                                                    disabled={rollingBackId === p.id}
+                                                                                                                    className="px-3 py-1 bg-orange-600 text-white text-xs rounded-md border-none cursor-pointer hover:bg-orange-700 transition-colors duration-200 shadow-sm hover:shadow-md whitespace-nowrap disabled:opacity-60"
+                                                                                                                >
+                                                                                                                    {rollingBackId === p.id ? 'Rolling back...' : 'Rollback'}
+                                                                                                                </button>
+                                                                                                            </td>
+                                                                                                        ) : null}
                                                                                                     </tr>
                                                                                                 ))}
                                                                                             </tbody>

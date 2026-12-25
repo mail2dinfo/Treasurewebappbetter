@@ -1,7 +1,7 @@
 import React from 'react';
 import GroupSubscriberWiseDataList from './GroupSubscriberWiseDataList'
 
-const GroupSubscriberWiseResult = ({ subscriberWiseData, groupName = '' }) => {
+const GroupSubscriberWiseResult = ({ subscriberWiseData, groupName = '', onReceiptRolledBack }) => {
 
 
   return (
@@ -12,7 +12,11 @@ const GroupSubscriberWiseResult = ({ subscriberWiseData, groupName = '' }) => {
 
       {subscriberWiseData?.length > 0 ? (
         <div className="p-4 pt-8 min-w-0">
-          <GroupSubscriberWiseDataList items={subscriberWiseData} groupName={groupName} />
+          <GroupSubscriberWiseDataList
+            items={subscriberWiseData}
+            groupName={groupName}
+            onReceiptRolledBack={onReceiptRolledBack}
+          />
         </div>
       ) : (
         <div className="p-6 pt-10 text-sm text-gray-500">No subscriber data available.</div>

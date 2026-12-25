@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import GroupSubscriberWiseResult from './GroupSubscriberWiseResult';
 import GroupAccountWiseResult from './GroupAccountWiseResult';
 
-const GroupAccountWiseOverallDue = ({ data, groupName = '' }) => {
+const GroupAccountWiseOverallDue = ({ data, groupName = '', onReceiptRolledBack }) => {
     const [accountWiseData, setAccountWiseData] = useState([]);
     const [subscriberWiseData, setSubscriberWiseData] = useState([]);
 
@@ -28,7 +28,11 @@ const GroupAccountWiseOverallDue = ({ data, groupName = '' }) => {
                 <GroupAccountWiseResult accountWiseData={accountWiseData} groupName={groupName} />
             </div>
             <div className="min-w-0">
-                <GroupSubscriberWiseResult subscriberWiseData={subscriberWiseData} groupName={groupName} />
+                <GroupSubscriberWiseResult
+                    subscriberWiseData={subscriberWiseData}
+                    groupName={groupName}
+                    onReceiptRolledBack={onReceiptRolledBack}
+                />
             </div>
         </div>
     );

@@ -374,11 +374,37 @@ import GroupDataInNavbar from '../components/GroupDataInNavbar';
 import { useUserContext } from '../context/user_context';
 import { useGroupsDetailsContext } from "../context/groups_context";
 import { useChitHomeContext } from "../context/chitHome_context";
-import { FiPlus, FiSearch } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiPlus, FiSearch } from 'react-icons/fi';
 import '../style/home.css';
 import Loading from '../components/Loading';
 
 const GROUPS_PAGE_SIZE_OPTIONS = [10, 20, 50];
+const GROUP_SORT_OPTIONS = [
+  { id: 'group_name', label: 'Group name' },
+  { id: 'amount', label: 'Group amount' },
+  { id: 'start_date', label: 'Start date' },
+];
+
+const compareGroups = (a, b, key, dir) => {
+  const mul = dir === 'desc' ? -1 : 1;
+  if (key === 'amount') {
+    return ((Number(a.amount) || 0) - (Number(b.amount) || 0)) * mul;
+  }
+  if (key === 'start_date') {
+    const aTime = a.start_date ? new Date(a.start_date).getTime() : NaN;
+    const bTime = b.start_date ? new Date(b.start_date).getTime() : NaN;
+    const aValid = Number.isFinite(aTime);
+    const bValid = Number.isFinite(bTime);
+    if (!aValid && !bValid) return 0;
+    if (!aValid) return 1;
+    if (!bValid) return -1;
+    return (aTime - bTime) * mul;
+  }
+  return String(a.group_name || '').localeCompare(String(b.group_name || ''), undefined, {
+    sensitivity: 'base',
+    numeric: true,
+  }) * mul;
+};
 
 const HomePage = ({
   basePath = '/chit-fund/user',
@@ -393,6 +419,8 @@ const HomePage = ({
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [sortKey, setSortKey] = useState(null);
+  const [sortDir, setSortDir] = useState('asc');
   const { user } = useUserContext();
   const { state, fetchAllGroups } = useGroupsDetailsContext();
   const chitHome = useChitHomeContext();
@@ -436,7 +464,20 @@ const HomePage = ({
   const closedCount = filteredGroups.filter((g) => g.Status === 'Closed').length;
 
   const tabStatus = selectedTab === 'new' ? 'New' : selectedTab === 'closed' ? 'Closed' : 'Ready';
-  const tabGroups = filteredGroups.filter((g) => g.Status === tabStatus);
+  const tabGroups = useMemo(() => {
+    const list = filteredGroups.filter((g) => g.Status === tabStatus);
+    if (!sortKey) return list;
+    return [...list].sort((a, b) => compareGroups(a, b, sortKey, sortDir));
+  }, [filteredGroups, tabStatus, sortKey, sortDir]);
+
+  const selectSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortKey(key);
+    setSortDir('asc');
+  };
   const totalItems = tabGroups.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -462,7 +503,7 @@ const HomePage = ({
 
   useEffect(() => {
     setPage(1);
-  }, [selectedTab, query, pageSize]);
+  }, [selectedTab, query, pageSize, sortKey, sortDir]);
 
   if (isLoading) {
     return (
@@ -528,6 +569,44 @@ const HomePage = ({
                       placeholder="Search by name or type"
                       className="groups-search-input"
                     />
+                  </div>
+                  <div className="groups-sort">
+                    <span className="groups-sort-label">Sort by</span>
+                    {GROUP_SORT_OPTIONS.map((option) => {
+                      const active = sortKey === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={`groups-sort-btn ${active ? 'is-active' : ''}`}
+                          onClick={() => selectSort(option.id)}
+                          title={`Sort by ${option.label} ${active && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                        >
+                          {option.label}
+                          {active ? (
+                            sortDir === 'asc' ? <FiChevronUp className="w-3.5 h-3.5" /> : <FiChevronDown className="w-3.5 h-3.5" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                    <div className="groups-sort-order" role="group" aria-label="Sort order">
+                      <button
+                        type="button"
+                        className={`groups-sort-btn ${sortKey && sortDir === 'asc' ? 'is-active' : ''}`}
+                        disabled={!sortKey}
+                        onClick={() => setSortDir('asc')}
+                      >
+                        Ascending
+                      </button>
+                      <button
+                        type="button"
+                        className={`groups-sort-btn ${sortKey && sortDir === 'desc' ? 'is-active' : ''}`}
+                        disabled={!sortKey}
+                        onClick={() => setSortDir('desc')}
+                      >
+                        Descending
+                      </button>
+                    </div>
                   </div>
                   <div className="groups-tabs" role="tablist">
                     {[

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { GroupWiseOverallDue, GroupAccountWiseOverallDue } from '../components';
 import { useHistory, useParams } from 'react-router-dom';
 import { API_BASE_URL } from '../utils/apiConfig';
@@ -20,70 +20,69 @@ const CustomerDue = () => {
         total_outstanding_balance: "",
     });
 
-    useEffect(() => {
-        const fetchGroups = async () => {
+    const fetchCustomerDue = useCallback(async ({ silent = false } = {}) => {
+        try {
+            if (!silent) setIsLoading(true);
+            const apiUrl = `${API_BASE_URL}/groups/${groupId}/customer-due`;
+
+            const response = await fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${user?.results?.token}`,
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch groups');
+            }
+
+            const fetchedData = await response.json();
+            const firstGroup = fetchedData.results.groupsWiseResult[0];
+
+            if (firstGroup) {
+                setGroupWiseOverallDue({
+                    group_id: firstGroup.group_id || "",
+                    total_supposed_to_pay: firstGroup.total_supposed_to_pay || "",
+                    total_paid_amount: firstGroup.total_paid_amount || "",
+                    total_outstanding_balance: firstGroup.total_outstanding_balance || "",
+                });
+            }
+
+            const groupAccountWiseResult = fetchedData.results.groupAccountWiseResult;
+
+            if (groupAccountWiseResult) {
+                setData(fetchedData);
+            }
+
             try {
-                setIsLoading(true);
-                // const apiUrl = `${API_BASE_URL}/users/groups/${groupId}`;
-                const apiUrl = `${API_BASE_URL}/groups/${groupId}/customer-due`;
-
-
-                const response = await fetch(apiUrl, {
+                const groupResponse = await fetch(`${API_BASE_URL}/users/groups/${groupId}`, {
                     method: 'GET',
                     headers: {
                         'Authorization': `Bearer ${user?.results?.token}`,
                         'Content-Type': 'application/json',
                     },
                 });
-
-                if (!response.ok) {
-                    throw new Error('Failed to fetch groups');
+                if (groupResponse.ok) {
+                    const groupData = await groupResponse.json();
+                    setGroupName(groupData?.results?.groupName || groupData?.groupName || '');
                 }
-
-                const fetchedData = await response.json();
-                console.log('Salem');
-                console.log(fetchedData);
-                const firstGroup = fetchedData.results.groupsWiseResult[0];
-
-                if (firstGroup) {
-                    setGroupWiseOverallDue({
-                        group_id: firstGroup.group_id || "",
-                        total_supposed_to_pay: firstGroup.total_supposed_to_pay || "",
-                        total_paid_amount: firstGroup.total_paid_amount || "",
-                        total_outstanding_balance: firstGroup.total_outstanding_balance || "",
-                    });
-                }
-
-                const groupAccountWiseResult = fetchedData.results.groupAccountWiseResult;
-
-                if (groupAccountWiseResult) {
-                    setData(fetchedData);
-                }
-
-                try {
-                    const groupResponse = await fetch(`${API_BASE_URL}/users/groups/${groupId}`, {
-                        method: 'GET',
-                        headers: {
-                            'Authorization': `Bearer ${user?.results?.token}`,
-                            'Content-Type': 'application/json',
-                        },
-                    });
-                    if (groupResponse.ok) {
-                        const groupData = await groupResponse.json();
-                        setGroupName(groupData?.results?.groupName || groupData?.groupName || '');
-                    }
-                } catch (groupError) {
-                    console.error('Error fetching group name:', groupError);
-                }
-
-            } catch (error) {
-                console.error('Error fetching groups:', error);
-            } finally {
-                setIsLoading(false);
+            } catch (groupError) {
+                console.error('Error fetching group name:', groupError);
             }
-        };
-        fetchGroups();
-    }, [groupId, setIsLoading]); // Fetch data whenever the groupId changes
+
+            return fetchedData;
+        } catch (error) {
+            console.error('Error fetching groups:', error);
+            return null;
+        } finally {
+            if (!silent) setIsLoading(false);
+        }
+    }, [groupId, setIsLoading, user?.results?.token]);
+
+    useEffect(() => {
+        fetchCustomerDue();
+    }, [fetchCustomerDue]);
     useEffect(() => {
         console.log(GroupWiseOverallDuedata); // This will log the updated state
     }, [GroupWiseOverallDuedata]);
@@ -126,7 +125,11 @@ const CustomerDue = () => {
                 {/* Content Sections */}
                 <div className="space-y-8">
                     <GroupWiseOverallDue GroupWiseOverallDuedata={GroupWiseOverallDuedata} />
-                    <GroupAccountWiseOverallDue data={data} groupName={groupName} />
+                    <GroupAccountWiseOverallDue
+                        data={data}
+                        groupName={groupName}
+                        onReceiptRolledBack={() => fetchCustomerDue({ silent: true })}
+                    />
                 </div>
             </div>
         </div>

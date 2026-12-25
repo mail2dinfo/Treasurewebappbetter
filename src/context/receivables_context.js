@@ -160,3 +160,5 @@ export const ReceivablesProvider = ({ children }) => {
 export const useReceivablesContext = () => {
   return useContext(ReceivablesContext);
 };
+
+export const useOptionalReceivablesContext = () => useContext(ReceivablesContext) || null;

@@ -11,6 +11,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import Loading from '../components/Loading';
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
+import { withPayableDueNumbers } from '../utils/payableDueNumbers';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -31,7 +32,11 @@ const Payables = () => {
   const platform = usePlatformAccess();
   const enforcePayableAccess = platform?.isAvailable && !platform.isOwner;
   const canPayPayable = !enforcePayableAccess || platform.hasPermission('chit_payables_pay');
-  const { fetchPayables, payables, isLoading } = usePayablesContext();
+  const { fetchPayables, payables: payablesFromApi, isLoading } = usePayablesContext();
+  const payables = useMemo(
+    () => withPayableDueNumbers(payablesFromApi || []),
+    [payablesFromApi]
+  );
   const { user } = useUserContext();
   const userCompany = user?.results?.userCompany;
   const [modalOpen, setModalOpen] = useState(false);

@@ -11,6 +11,7 @@ import { UserInfo, GroupSubscriber } from '../components';
 import GroupDetailsCard from '../components/GroupDetailsCard';
 import Loading from '../components/Loading';
 import { getChitBasePath } from '../utils/chitBasePath';
+import { withPayableDueNumbersByDate } from '../utils/payableDueNumbers';
 
 const Wrapper = styled.div`
   padding-top: 1.25rem;
@@ -46,6 +47,9 @@ const formatDisplayDate = (isoDate) => {
 const formatMoney = (value) =>
   `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+const dueMonthTotal = (month) =>
+  (month?.subscribers || []).reduce((sum, row) => sum + (Number(row.due_amount) || 0), 0);
+
 const scheduleDueNumber = (receivables = []) =>
   receivables.reduce((max, row) => Math.max(max, Number(row.due_number) || 0), 0);
 
@@ -74,7 +78,7 @@ const DueProcessedModal = ({ open, month, tenure, paidSubscriberIds = [], onClos
   if (!open || !month) return null;
   const subscribers = month.subscribers || [];
   const tenureNum = Number(tenure) || 0;
-  const dueTotal = subscribers.reduce((sum, s) => sum + (Number(s.due_amount) || 0), 0);
+  const dueTotal = dueMonthTotal(month);
   const paidIds = new Set((paidSubscriberIds || []).map((id) => String(id)));
 
   return (
@@ -1098,7 +1102,12 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
     return <p className="text-gray-500">No data available.</p>;
   }
 
-  const payables = dueStatus?.payables || [];
+  const payables = withPayableDueNumbersByDate(
+    (dueStatus?.payables || []).map((row) => ({
+      ...row,
+      group_id: row.group_id || groupId,
+    }))
+  );
   const dueMonths = dueStatus?.due_months || [];
   const lastPayable = payables.reduce((latest, row) => {
     if (!latest) return row;
@@ -1108,6 +1117,14 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
     if (!latest) return row;
     return Number(row.sequence_number || 0) >= Number(latest.sequence_number || 0) ? row : latest;
   }, null);
+  const payablesTotalAmount = payables.reduce(
+    (sum, row) => sum + (Number(row.payable_amount) || 0),
+    0
+  );
+  const receivablesTotalAmount = dueMonths.reduce(
+    (sum, month) => sum + dueMonthTotal(month),
+    0
+  );
 
   return (
     <>
@@ -1208,6 +1225,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                   <thead>
                     <tr className="bg-red-50 text-red-800">
                       <th className="px-3 py-2 text-left font-semibold">Date</th>
+                      <th className="px-3 py-2 text-left font-semibold">Due no.</th>
                       <th className="px-3 py-2 text-left font-semibold">Subscriber</th>
                       <th className="px-3 py-2 text-left font-semibold">Prize</th>
                       <th className="px-3 py-2 text-right"> </th>
@@ -1217,6 +1235,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                     {payables.map((p) => (
                       <tr key={p.payable_id} className="border-t border-red-50 hover:bg-red-50/40">
                         <td className="px-3 py-2.5 text-gray-700">{formatDisplayDate(p.auct_date)}</td>
+                        <td className="px-3 py-2.5 font-semibold text-gray-900">{p.due_number || '—'}</td>
                         <td className="px-3 py-2.5 font-semibold text-gray-900">{p.name || p.firstname}</td>
                         <td className="px-3 py-2.5 font-bold text-red-700">{formatMoney(p.payable_amount)}</td>
                         <td className="px-3 py-2.5 text-right">
@@ -1235,10 +1254,23 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                     ))}
                     {!payables.length && (
                       <tr>
-                        <td colSpan={4} className="px-3 py-8 text-center text-gray-500">No payables yet</td>
+                        <td colSpan={5} className="px-3 py-8 text-center text-gray-500">No payables yet</td>
                       </tr>
                     )}
                   </tbody>
+                  {payables.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-red-100 bg-red-50">
+                        <td colSpan={3} className="px-3 py-2.5 text-right font-semibold text-gray-800">
+                          Total
+                        </td>
+                        <td className="px-3 py-2.5 font-bold text-red-700">
+                          {formatMoney(payablesTotalAmount)}
+                        </td>
+                        <td className="px-3 py-2.5" />
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             </section>
@@ -1265,40 +1297,73 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                   Add monthly due
                 </button>
               </div>
-              <div className="p-4 space-y-2">
-                {dueMonths.map((month) => (
-                  <div
-                    key={`${month.auct_date}-${month.group_account_id}`}
-                    className="border border-red-100 bg-red-50/40 rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span className="text-sm font-bold text-gray-900">
-                      {formatDisplayDate(month.auct_date)}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDueMonth(month)}
-                        className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+              <div className="p-4 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-red-50 text-red-800">
+                      <th className="px-3 py-2 text-left font-semibold">Date</th>
+                      <th className="px-3 py-2 text-left font-semibold">Amount</th>
+                      <th className="px-3 py-2 text-right"> </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dueMonths.map((month) => (
+                      <tr
+                        key={`${month.auct_date}-${month.group_account_id}`}
+                        className="border-t border-red-50 hover:bg-red-50/40"
                       >
-                        <FiList size={14} />
-                        Dues processed
-                      </button>
-                      {lastDueMonth && month.group_account_id === lastDueMonth.group_account_id && (
-                        <button
-                          type="button"
-                          onClick={() => openDeleteAccount('due', month.group_account_id)}
-                          className="inline-flex items-center gap-1 text-red-600 hover:bg-red-100 px-2 py-1.5 rounded-lg"
-                          title="Delete last monthly due"
-                        >
-                          <FiTrash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                {!dueMonths.length && (
-                  <p className="text-sm text-gray-500 text-center py-6">No monthly dues yet</p>
-                )}
+                        <td className="px-3 py-2.5 text-gray-700">
+                          {formatDisplayDate(month.auct_date)}
+                        </td>
+                        <td className="px-3 py-2.5 font-bold text-red-700">
+                          {formatMoney(dueMonthTotal(month))}
+                        </td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDueMonth(month)}
+                              className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                            >
+                              <FiList size={14} />
+                              Dues processed
+                            </button>
+                            {lastDueMonth && month.group_account_id === lastDueMonth.group_account_id && (
+                              <button
+                                type="button"
+                                onClick={() => openDeleteAccount('due', month.group_account_id)}
+                                className="inline-flex items-center gap-1 text-red-600 hover:bg-red-100 px-2 py-1.5 rounded-lg"
+                                title="Delete last monthly due"
+                              >
+                                <FiTrash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {!dueMonths.length && (
+                      <tr>
+                        <td colSpan={3} className="px-3 py-8 text-center text-gray-500">
+                          No monthly dues yet
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                  {dueMonths.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-red-100 bg-red-50">
+                        <td className="px-3 py-2.5 text-right font-semibold text-gray-800">
+                          Total
+                        </td>
+                        <td className="px-3 py-2.5 font-bold text-red-700">
+                          {formatMoney(receivablesTotalAmount)}
+                        </td>
+                        <td className="px-3 py-2.5" />
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
               </div>
             </section>
           </div>
