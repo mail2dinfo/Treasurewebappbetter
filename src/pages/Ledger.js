@@ -38,6 +38,7 @@ const LedgerPage = () => {
     category: "",
     entryType: "",
     groupName: "",
+    accountId: "",
   });
 
   useEffect(() => {
@@ -271,6 +272,7 @@ const LedgerPage = () => {
               setFilters={setFilters}
               categories={categories}
               groups={groups}
+              accounts={accounts}
             />
           </div>
           <div className="ledger-panel-body">

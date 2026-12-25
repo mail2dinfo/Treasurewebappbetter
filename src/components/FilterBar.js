@@ -3,7 +3,7 @@ import "../style/FilterBar.css";
 
 const OTHERS_VALUE = "__others__";
 
-const FilterBar = ({ filters, setFilters, categories = [], groups = null }) => {
+const FilterBar = ({ filters, setFilters, categories = [], groups = null, accounts = null }) => {
   const [showOthersPopup, setShowOthersPopup] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [groupText, setGroupText] = useState(filters.groupName || "");
@@ -25,6 +25,13 @@ const FilterBar = ({ filters, setFilters, categories = [], groups = null }) => {
         .filter(Boolean),
     [categories]
   );
+
+  const accountOptions = useMemo(() => {
+    if (!Array.isArray(accounts)) return [];
+    return [...accounts]
+      .filter((account) => account?.id && account?.account_name)
+      .sort((a, b) => String(a.account_name).localeCompare(String(b.account_name)));
+  }, [accounts]);
 
   const isCustomCategory =
     Boolean(filters.category) && !namedCategories.includes(filters.category);
@@ -90,6 +97,7 @@ const FilterBar = ({ filters, setFilters, categories = [], groups = null }) => {
       category: "",
       entryType: "",
       groupName: "",
+      ...(Array.isArray(accounts) ? { accountId: "" } : {}),
     });
   };
 
@@ -116,6 +124,25 @@ const FilterBar = ({ filters, setFilters, categories = [], groups = null }) => {
           onChange={handleChange}
         />
       </div>
+
+      {Array.isArray(accounts) ? (
+        <div className="filter-item">
+          <label htmlFor="accountId">Account name</label>
+          <select
+            id="accountId"
+            name="accountId"
+            value={filters.accountId || ""}
+            onChange={handleChange}
+          >
+            <option value="">All</option>
+            {accountOptions.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.account_name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
       {Array.isArray(groups) ? (
         <div className="filter-item filter-item-group">

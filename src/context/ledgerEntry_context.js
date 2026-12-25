@@ -104,6 +104,7 @@ export const LedgerEntryProvider = ({ children }) => {
         ...(nextFilters.groupName ? { groupName: nextFilters.groupName } : {}),
         ...(!nextFilters.category && nextFilters.groupName ? { category: nextFilters.groupName } : {}),
         ...(nextFilters.entryType ? { entryType: nextFilters.entryType } : {}),
+        ...(nextFilters.accountId ? { ledgerAccountId: nextFilters.accountId } : {}),
       });
 
       const res = await fetch(
