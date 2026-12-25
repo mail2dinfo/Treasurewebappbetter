@@ -10,8 +10,7 @@ import {
 import { FaWhatsapp } from 'react-icons/fa';
 import { usePlatformAccess } from '../context/platformAccess_context';
 import Loading from '../components/Loading';
-import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
-import { withPayableDueNumbers } from '../utils/payableDueNumbers';
+import { formatPayableDueNo, withPayableDueNumbers } from '../utils/payableDueNumbers';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -512,7 +511,7 @@ const Payables = () => {
             </div>
             <p className="text-gray-800 font-semibold">{group_name}</p>
             <p className="text-gray-600 text-sm">Auction: {formatDate(auct_date)}</p>
-            <p className="text-gray-600 text-sm">Due no.: {formatReceivableDueNo(person)}</p>
+            <p className="text-gray-600 text-sm">Due no.: {formatPayableDueNo(person)}</p>
           </div>
 
           {payment_for && (
@@ -591,7 +590,7 @@ const Payables = () => {
         <div className="grid grid-cols-1 gap-2 mb-3 text-sm text-gray-700">
           <div><span className="font-medium">Group:</span> {person.group_name}</div>
           <div><span className="font-medium">Auction:</span> {formatDate(person.auct_date)}</div>
-          <div><span className="font-medium">Due no.:</span> {formatReceivableDueNo(person)}</div>
+          <div><span className="font-medium">Due no.:</span> {formatPayableDueNo(person)}</div>
           <div><span className="font-medium">Area:</span> {person.aob || person.area || 'N/A'}</div>
           {person.payment_for && (
             <div><span className="font-medium">Purpose:</span> {person.payment_for}</div>
@@ -687,7 +686,7 @@ const Payables = () => {
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.group_name}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{formatDate(person.auct_date)}</td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{formatReceivableDueNo(person)}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{formatPayableDueNo(person)}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.aob || person.area || 'N/A'}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">{person.payment_for || 'N/A'}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-blue-700">{formatCurrency(person.pytotal || 0)}</td>

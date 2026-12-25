@@ -11,7 +11,11 @@ import { UserInfo, GroupSubscriber } from '../components';
 import GroupDetailsCard from '../components/GroupDetailsCard';
 import Loading from '../components/Loading';
 import { getChitBasePath } from '../utils/chitBasePath';
-import { withPayableDueNumbersByDate } from '../utils/payableDueNumbers';
+import {
+  dueNumberForPayableDate,
+  nextPayableDueNumber,
+  withPayableDueNumbers,
+} from '../utils/payableDueNumbers';
 
 const Wrapper = styled.div`
   padding-top: 1.25rem;
@@ -250,12 +254,14 @@ const AddPayableModal = ({
   paidSubscriberIds = [],
   groupAmount,
   defaultDate,
+  existingPayables = [],
   saving,
   onSubmit,
 }) => {
   const [auctDate, setAuctDate] = useState(todayISO());
   const [groupSubscriberId, setGroupSubscriberId] = useState('');
   const [customerAmount, setCustomerAmount] = useState('');
+  const [dueNumber, setDueNumber] = useState('');
   const [confirming, setConfirming] = useState(false);
 
   const paidIds = new Set((paidSubscriberIds || []).map((id) => String(id)));
@@ -273,16 +279,23 @@ const AddPayableModal = ({
 
   useEffect(() => {
     if (!open) return;
-    setAuctDate(toISODate(defaultDate) || todayISO());
+    const nextDate = toISODate(defaultDate) || todayISO();
+    setAuctDate(nextDate);
     setGroupSubscriberId('');
     setCustomerAmount('');
+    setDueNumber(String(
+      dueNumberForPayableDate(existingPayables, nextDate) || nextPayableDueNumber(existingPayables)
+    ));
     setConfirming(false);
+    // Reset only when the modal opens so typing is not wiped on parent refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultDate]);
 
   if (!open) return null;
 
   const groupAmountNum = Number(groupAmount) || 0;
   const prizeNum = Number(customerAmount) || 0;
+  const dueNumberValue = parseInt(dueNumber, 10);
   const selected = unpaidSubscribers.find(
     (s) => String(s.group_subscriber_id || s.id) === String(groupSubscriberId)
   );
@@ -301,6 +314,10 @@ const AddPayableModal = ({
       toast.error('Enter prize amount');
       return;
     }
+    if (!Number.isFinite(dueNumberValue) || dueNumberValue < 1) {
+      toast.error('Enter due number');
+      return;
+    }
     setConfirming(true);
   };
 
@@ -310,6 +327,7 @@ const AddPayableModal = ({
       group_subscriber_id: groupSubscriberId,
       customer_amount: prizeNum,
       asked_amount: Math.max(groupAmountNum - prizeNum, 0),
+      due_number: dueNumberValue,
     });
   };
 
@@ -333,6 +351,10 @@ const AddPayableModal = ({
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Date</span>
                 <span className="font-semibold">{formatDisplayDate(auctDate)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Due number</span>
+                <span className="font-semibold">{dueNumberValue}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Subscriber</span>
@@ -380,7 +402,12 @@ const AddPayableModal = ({
             <input
               type="date"
               value={auctDate}
-              onChange={(e) => setAuctDate(e.target.value)}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setAuctDate(nextDate);
+                const sameDateDue = dueNumberForPayableDate(existingPayables, nextDate);
+                if (sameDateDue) setDueNumber(String(sameDateDue));
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
               required
             />
@@ -416,6 +443,18 @@ const AddPayableModal = ({
               value={customerAmount}
               onChange={(e) => setCustomerAmount(e.target.value)}
               className="w-full px-3 py-3 border border-gray-300 rounded-lg text-xl font-bold focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Due number *</label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={dueNumber}
+              onChange={(e) => setDueNumber(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
               required
             />
           </div>
@@ -1102,7 +1141,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
     return <p className="text-gray-500">No data available.</p>;
   }
 
-  const payables = withPayableDueNumbersByDate(
+  const payables = withPayableDueNumbers(
     (dueStatus?.payables || []).map((row) => ({
       ...row,
       group_id: row.group_id || groupId,
@@ -1379,6 +1418,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
           .filter(Boolean)}
         groupAmount={results.amount}
         defaultDate={nextAuctionDate}
+        existingPayables={payables}
         saving={savingPayable}
         onSubmit={submitPayable}
       />

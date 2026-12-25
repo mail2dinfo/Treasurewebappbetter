@@ -10,6 +10,7 @@ import { useHistory } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import "../style/YourDue.css";
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
+import { withPayableDueNumbers } from '../utils/payableDueNumbers';
 import { API_BASE_URL, readApiResponse } from '../utils/apiConfig';
 
 
@@ -142,7 +143,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData, onPaymen
             const rows = accountWiseData.map((item, index) => ({
                 auct_date: formatDate(item.auct_date) || '—',
                 due_no: formatReceivableDueNo({
-                    due_number: payableDueNumbers.get(index),
+                    due_number: item.due_number || payableDueNumbers.get(index),
                     due_total: dueTotal,
                 }),
                 name: item.name || '—',
@@ -236,7 +237,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData, onPaymen
 
     useEffect(() => {
         if (data?.results?.groupsAccountWiseResult) {
-            setAccountWiseData(data.results.groupsAccountWiseResult);
+            setAccountWiseData(withPayableDueNumbers(data.results.groupsAccountWiseResult));
         }
 
         if (GroupWiseOverallUserDuedata) {
@@ -471,7 +472,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData, onPaymen
                             const groupName = groupData?.results?.groupName || groupData?.groupName || 'N/A';
                             const rowKey = groupaccountid || `${auct_date}-${index}`;
                             const dueNoLabel = formatReceivableDueNo({
-                                due_number: payableDueNumbers.get(index),
+                                due_number: item.due_number || payableDueNumbers.get(index),
                                 due_total: dueTotal,
                             });
 

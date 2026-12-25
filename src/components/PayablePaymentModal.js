@@ -4,6 +4,7 @@ import { useLedgerEntryContext } from "../context/ledgerEntry_context";
 import { useUserContext } from "../context/user_context";
 import { toast, ToastContainer } from "react-toastify";
 import { API_BASE_URL } from '../utils/apiConfig';
+import { formatPayableDueNo } from '../utils/payableDueNumbers';
 import { downloadReactPdf } from "../utils/lazyPdf";
 import { FiDownload, FiUser, FiPhone, FiCalendar, FiDollarSign, FiX, FiCheck, FiAlertCircle, FiPrinter } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
@@ -38,8 +39,10 @@ const PayablePaymentModal = ({ isOpen, onClose, payable, fetchPayables }) => {
         user_image_from_s3,
         pytotal,
         pbpaid,
-        pbdue
+        pbdue,
+        due_number
     } = payable;
+    const dueNoLabel = formatPayableDueNo({ due_number });
 
     const formatCurrency = (amt) => `₹${Number(amt).toLocaleString("en-IN")}`;
     const formatDate = (dateStr) => {
@@ -262,6 +265,10 @@ const PayablePaymentModal = ({ isOpen, onClose, payable, fetchPayables }) => {
                                     <span className="font-semibold">{formatDate(auct_date)}</span>
                                 </div>
                                 <div className="flex justify-between">
+                                    <span className="text-gray-600">Due no.:</span>
+                                    <span className="font-semibold">{dueNoLabel}</span>
+                                </div>
+                                <div className="flex justify-between">
                                     <span className="text-gray-600">Payable Date:</span>
                                     <span className="font-semibold">{formatDate(payableDate)}</span>
                                 </div>
@@ -356,6 +363,10 @@ const PayablePaymentModal = ({ isOpen, onClose, payable, fetchPayables }) => {
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Auction Date:</span>
                                     <span className="font-semibold">{formatDate(auct_date)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Due no.:</span>
+                                    <span className="font-semibold">{dueNoLabel}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Amount Paid:</span>
@@ -461,6 +472,7 @@ const PayablePaymentModal = ({ isOpen, onClose, payable, fetchPayables }) => {
                                         <FiCalendar className="w-4 h-4" />
                                         {formatDate(auct_date)}
                                     </p>
+                                    <p className="text-sm font-semibold text-gray-800">Due no.: {dueNoLabel}</p>
                                 </div>
                             </div>
 

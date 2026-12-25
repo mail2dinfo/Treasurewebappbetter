@@ -10,17 +10,9 @@ const toDateKey = (value) => {
 
 const groupKeyOf = (row) => String(row?.group_id || row?.group_name || '');
 
-export const payableDueNumbersNeedDateRank = (rows = []) => {
-  const seen = new Map();
-  for (const row of rows) {
-    const date = toDateKey(row?.auct_date);
-    const key = `${groupKeyOf(row)}|${date}`;
-    const dueNumber = Number(row?.due_number);
-    if (!date || !Number.isFinite(dueNumber) || dueNumber <= 0) return true;
-    if (seen.has(key) && seen.get(key) !== dueNumber) return true;
-    seen.set(key, dueNumber);
-  }
-  return false;
+const storedDueNumber = (row) => {
+  const dueNumber = Number(row?.due_number);
+  return Number.isFinite(dueNumber) && dueNumber > 0 ? dueNumber : 0;
 };
 
 export const withPayableDueNumbersByDate = (rows = []) => {
@@ -41,6 +33,8 @@ export const withPayableDueNumbersByDate = (rows = []) => {
   });
 
   return rows.map((row) => {
+    const stored = storedDueNumber(row);
+    if (stored) return { ...row, due_number: stored };
     const groupId = groupKeyOf(row);
     const date = toDateKey(row?.auct_date);
     const dueNumber = rankByGroupDate.get(`${groupId}|${date}`);
@@ -48,6 +42,26 @@ export const withPayableDueNumbersByDate = (rows = []) => {
   });
 };
 
-export const withPayableDueNumbers = (rows = []) => (
-  payableDueNumbersNeedDateRank(rows) ? withPayableDueNumbersByDate(rows) : rows
-);
+export const withPayableDueNumbers = (rows = []) => withPayableDueNumbersByDate(rows);
+
+export const nextPayableDueNumber = (rows = []) => {
+  const maxDue = (rows || []).reduce(
+    (max, row) => Math.max(max, storedDueNumber(row)),
+    0
+  );
+  return maxDue + 1;
+};
+
+export const dueNumberForPayableDate = (rows = [], auctDate) => {
+  const date = toDateKey(auctDate);
+  if (!date) return 0;
+  const match = (rows || []).find(
+    (row) => toDateKey(row?.auct_date) === date && storedDueNumber(row)
+  );
+  return match ? storedDueNumber(match) : 0;
+};
+
+export const formatPayableDueNo = (item) => {
+  const dueNumber = storedDueNumber(item);
+  return dueNumber ? String(dueNumber) : '—';
+};
