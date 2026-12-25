@@ -106,3 +106,5 @@ export const PayablesProvider = ({ children }) => {
 export const usePayablesContext = () => {
   return useContext(PayablesContext);
 };
+
+export const useOptionalPayablesContext = () => useContext(PayablesContext) || null;

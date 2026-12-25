@@ -4,9 +4,13 @@ import { FaMoneyBillWave, FaCheckCircle, FaExclamationCircle, FaPlus, FaMinus } 
 import { downloadReactPdf } from '../utils/lazyPdf';
 import { useUserContext } from '../context/user_context';
 import { useGroupDetailsContext } from '../context/group_context';
+import { usePlatformAccess } from '../context/platformAccess_context';
+import { useOptionalPayablesContext } from '../context/payables_context';
 import { useHistory } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import "../style/YourDue.css";
 import { formatReceivableDueNo } from '../utils/formatReceivableDueNo';
+import { API_BASE_URL, readApiResponse } from '../utils/apiConfig';
 
 
 const formatDate = (dateString) => {
@@ -71,12 +75,16 @@ const getPaymentsList = (item) => {
     return [];
 };
 
-const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
+const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData, onPaymentRolledBack }) => {
     const { user } = useUserContext();
     const { state } = useGroupDetailsContext();
     const history = useHistory();
+    const platform = usePlatformAccess();
+    const payablesContext = useOptionalPayablesContext();
     const userCompany = user?.results?.userCompany;
     const groupData = groupDetailsData || state?.data;
+    const enforcePayableAccess = platform?.isAvailable && !platform.isOwner;
+    const canRollbackPayment = !enforcePayableAccess || platform.hasPermission('chit_payables_pay');
 
     const [accountWiseData, setAccountWiseData] = useState([]);
     const [totalDue, setTotalDue] = useState('0');
@@ -86,6 +94,7 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
     const [expandedRowIndex, setExpandedRowIndex] = useState(null);
     const [downloadingBillId, setDownloadingBillId] = useState(null);
     const [downloadingYourDuePdf, setDownloadingYourDuePdf] = useState(false);
+    const [rollingBackId, setRollingBackId] = useState(null);
     const companyForPdf = Array.isArray(userCompany) ? userCompany[0] : userCompany;
     const groupInfo = groupData?.results || groupData || {};
     const groupStartRaw = groupInfo.startDate || groupInfo.start_date || '';
@@ -193,6 +202,35 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
             window.alert(error?.message || 'Could not download bill. Please try again.');
         } finally {
             setDownloadingBillId(null);
+        }
+    };
+
+    const rollbackPayment = async (payment) => {
+        if (!payment?.id || rollingBackId) return;
+        const confirmed = window.confirm(
+            `Rollback bill ${payment.id} of ₹${Number(payment.payment_amount || 0).toLocaleString('en-IN')} (${payment.payment_method || 'payment'})? The payment will be deleted and the due will show again on Payables.`
+        );
+        if (!confirmed) return;
+
+        try {
+            setRollingBackId(payment.id);
+            const response = await fetch(`${API_BASE_URL}/payments/${payment.id}/rollback`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${user?.results?.token}`,
+                    'Content-Type': 'application/json',
+                },
+            });
+            await readApiResponse(response);
+            toast.success(`Bill ${payment.id} rolled back. Due is restored.`);
+            if (onPaymentRolledBack) {
+                await onPaymentRolledBack();
+            }
+            payablesContext?.fetchPayables?.({ silent: true });
+        } catch (error) {
+            toast.error(error.message || 'Could not roll back this payment.');
+        } finally {
+            setRollingBackId(null);
         }
     };
 
@@ -453,6 +491,9 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                             <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Method</th>
                                                             <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Type</th>
                                                             <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Download</th>
+                                                            {canRollbackPayment ? (
+                                                                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Rollback</th>
+                                                            ) : null}
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -476,6 +517,18 @@ const YourDue = ({ data, GroupWiseOverallUserDuedata, groupDetailsData }) => {
                                                                         {downloadingBillId === payment.id ? 'Preparing...' : `Billno ${payment.id}`}
                                                                     </button>
                                                                 </td>
+                                                                {canRollbackPayment ? (
+                                                                    <td className="px-3 py-2">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => rollbackPayment(payment)}
+                                                                            disabled={rollingBackId === payment.id}
+                                                                            className="px-3 py-1 bg-orange-600 text-white text-xs rounded-md border-none cursor-pointer hover:bg-orange-700 transition-colors duration-200 shadow-sm hover:shadow-md whitespace-nowrap disabled:opacity-60"
+                                                                        >
+                                                                            {rollingBackId === payment.id ? 'Rolling back...' : 'Rollback'}
+                                                                        </button>
+                                                                    </td>
+                                                                ) : null}
                                                             </tr>
                                                         ))}
                                                     </tbody>
