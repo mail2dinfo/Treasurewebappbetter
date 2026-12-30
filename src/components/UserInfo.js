@@ -3,7 +3,7 @@ import { GoRepo, GoArrowBoth } from 'react-icons/go';
 import { FiUsers, FiUserPlus } from 'react-icons/fi';
 
 const UserInfo = ({ data }) => {
-  const [groupName, setGroupName] = useState([]);
+  const [groupName, setGroupName] = useState('');
   const [amount, setAmount] = useState([]);
   const [type, setType] = useState([]);
   //  const [type, setType] = useState([]);
@@ -32,7 +32,9 @@ const UserInfo = ({ data }) => {
       <div className="max-w-6xl mx-auto px-4 py-4">
         {/* Compact Group Header */}
         <div className="mb-4">
-          <h1 className="text-xl font-bold text-gray-900">{groupName}</h1>
+          <h1 className="text-xl font-bold text-gray-900">
+            Group Name : {groupName || '—'}
+          </h1>
         </div>
 
         {/* Compact Metrics Grid */}

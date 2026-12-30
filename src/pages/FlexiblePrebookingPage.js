@@ -215,6 +215,7 @@ const FlexiblePrebookingPage = () => {
   const { user } = useUserContext();
   const basePath = getChitBasePath(location.pathname);
   const [board, setBoard] = useState(null);
+  const [groupName, setGroupName] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [prebookDue, setPrebookDue] = useState(null);
@@ -248,6 +249,28 @@ const FlexiblePrebookingPage = () => {
   useEffect(() => {
     loadBoard();
   }, [loadBoard]);
+
+  useEffect(() => {
+    if (!groupId || !user?.results?.token) return undefined;
+    let cancelled = false;
+    const loadGroupName = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/users/groups/${groupId}`, {
+          headers: { Authorization: `Bearer ${user.results.token}` },
+        });
+        const body = await res.json();
+        if (!cancelled && res.ok && !body.error) {
+          setGroupName(body?.results?.groupName || '');
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    loadGroupName();
+    return () => {
+      cancelled = true;
+    };
+  }, [groupId, user?.results?.token]);
 
   const usedSubscriberIds = useMemo(() => {
     const ids = new Set();
@@ -350,6 +373,9 @@ const FlexiblePrebookingPage = () => {
         <div className="bg-white border border-red-100 rounded-2xl shadow-lg overflow-hidden">
           <div className="bg-gradient-to-r from-red-600 to-red-700 px-4 py-3">
             <h1 className="text-lg font-bold text-white">Prebooking</h1>
+            <p className="text-sm font-semibold text-white mt-1">
+              Group Name : {groupName || '—'}
+            </p>
             <p className="text-xs text-red-100">
               {board?.slot_count || 0} dues. Prebook, confirm, then collect payment. The same due can have more than one subscriber.
             </p>

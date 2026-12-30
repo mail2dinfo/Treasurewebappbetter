@@ -267,12 +267,16 @@ const AddPayableModal = ({
 
   const paidIds = new Set((paidSubscriberIds || []).map((id) => String(id)));
   const dueNumberValueForFilter = parseInt(dueNumber, 10);
-  const dueLocks = (prebookings || []).filter((row) => (
-    Number(row.due_number) === dueNumberValueForFilter
-    && String(row.status || '').toUpperCase() === 'PREBOOKED'
-  ));
+  const dueEntries = (prebookings || []).filter(
+    (row) => Number(row.due_number) === dueNumberValueForFilter
+  );
+  const dueLocks = dueEntries.filter((row) =>
+    ['PREBOOKED', 'RESERVED', 'NOT_AVAILABLE'].includes(String(row.status || '').toUpperCase())
+  );
   const allowedPrebookIds = new Set(
-    dueLocks.map((row) => String(row.group_subscriber_id))
+    dueEntries
+      .filter((row) => String(row.status || '').toUpperCase() === 'PREBOOKED')
+      .map((row) => String(row.group_subscriber_id))
   );
   const unpaidSubscribers = (subscribers || []).filter((s) => {
     const id = s.group_subscriber_id || s.id;
@@ -280,8 +284,6 @@ const AddPayableModal = ({
     if (!dueLocks.length) return true;
     return allowedPrebookIds.has(String(id));
   });
-  const dueLockNames = [...new Set(dueLocks.map((row) => row.name).filter(Boolean))];
-
   const selectedSharePct = (sub) => {
     let pct = Number(sub?.accountshare_percentage);
     if (!Number.isFinite(pct) || pct <= 0) pct = 100;
@@ -311,6 +313,13 @@ const AddPayableModal = ({
   const selected = unpaidSubscribers.find(
     (s) => String(s.group_subscriber_id || s.id) === String(groupSubscriberId)
   );
+  const attemptedSubscriber = (subscribers || []).find(
+    (s) => String(s.group_subscriber_id || s.id) === String(groupSubscriberId)
+  );
+  const notPrebookedMessage = (dueNo, subscriber) => {
+    const name = subscriber?.name || subscriber?.firstname || 'This subscriber';
+    return `${name} is not prebooked for Due ${dueNo}. If needed, add this subscriber in Prebooking, then Add payable.`;
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -331,9 +340,7 @@ const AddPayableModal = ({
       return;
     }
     if (dueLocks.length && !allowedPrebookIds.has(String(groupSubscriberId))) {
-      toast.error(
-        `Due ${dueNumberValue} is prebooked for ${dueLockNames.join(', ') || 'another subscriber'}. Please remove the prebooking before you do Add payable. Or prebook this subscriber for Due ${dueNumberValue} on the Prebooking screen to add payable.`
-      );
+      toast.error(notPrebookedMessage(dueNumberValue, attemptedSubscriber));
       return;
     }
     setConfirming(true);
@@ -449,10 +456,15 @@ const AddPayableModal = ({
             ) : (
               <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 {dueLocks.length
-                  ? `Due ${dueNumberValueForFilter} is prebooked for ${dueLockNames.join(', ') || 'another subscriber'}. Please remove the prebooking before you do Add payable. Or prebook this subscriber for Due ${dueNumberValueForFilter} on the Prebooking screen to add payable.`
+                  ? `No remaining prebooked subscriber for Due ${dueNumberValueForFilter}. If needed, add the subscriber in Prebooking, then Add payable.`
                   : 'All subscribers already have a prize.'}
               </p>
             )}
+            {dueLocks.length && unpaidSubscribers.length ? (
+              <p className="text-xs text-amber-800 mt-1">
+                Only prebooked subscribers can be added for Due {dueNumberValueForFilter}. If another subscriber needs this due, add them in Prebooking first.
+              </p>
+            ) : null}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Prize amount *</label>
@@ -1285,7 +1297,10 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowPayable(true)}
+                  onClick={() => {
+                    loadStatus();
+                    setShowPayable(true);
+                  }}
                   className="shrink-0 bg-white text-red-700 hover:bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2 text-sm font-semibold shadow-sm"
                 >
                   <FiPlus size={16} />
