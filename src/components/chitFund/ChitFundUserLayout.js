@@ -35,6 +35,7 @@ const Company = lazy(() => import('../Company'));
 const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
 const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
 const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
+const FlexiblePrebookingPage = lazy(() => import('../../pages/FlexiblePrebookingPage'));
 const SingleEmployeePage = lazy(() => import('../../pages/SingleEmployeePage'));
 const AddAob = lazy(() => import('../AddAob'));
 const DashboardPage = lazy(() => import('../../pages/DashboardPage'));
@@ -102,7 +103,8 @@ const ChitFundUserLayout = () => {
                                                                             <Route path="/chit-fund/user/subscriber/:id/update-password" component={SubscriberPasswordUpdate} />
                                                                             <Route path="/chit-fund/user/subscriber/:id" component={SubscriberProfile} />
                                                                             <Route path="/chit-fund/user/adaptive-groups/:groupId" component={AdaptiveGroupsPage} />
-                                                                            <Route path="/chit-fund/user/flexible-groups/:groupId" component={FlexibleGroupsPage} />
+                                                                            <Route exact path="/chit-fund/user/flexible-groups/:groupId/prebooking" component={FlexiblePrebookingPage} />
+                                                                            <Route exact path="/chit-fund/user/flexible-groups/:groupId" component={FlexibleGroupsPage} />
                                                                             <Route path="/chit-fund/user/groups/:groupId/auctions/winner/:reserve/winner" component={Winner} />
                                                                             <Route path="/chit-fund/user/groups/:groupId/auctions" component={AuctionsPage} />
                                                                             <Route path="/chit-fund/user/groups/:groupId/auctions/*" component={AuctionsPage} />

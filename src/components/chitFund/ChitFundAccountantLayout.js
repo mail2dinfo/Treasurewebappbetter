@@ -27,6 +27,7 @@ const Payables = lazy(() => import('../../pages/Payables'));
 const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
 const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
 const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
+const FlexiblePrebookingPage = lazy(() => import('../../pages/FlexiblePrebookingPage'));
 const AuctionsPage = lazy(() => import('../../pages/AuctionsPage'));
 const Winner = lazy(() => import('../Winner'));
 const UserDue = lazy(() => import('../../pages/UserDue'));
@@ -69,7 +70,8 @@ const ChitFundAccountantLayout = () => {
                                                                 <Route path="/chit-fund/accountant/receivables" component={Receivables} />
                                                                 <Route path="/chit-fund/accountant/payables" component={Payables} />
                                                                 <Route path="/chit-fund/accountant/adaptive-groups/:groupId" component={AdaptiveGroupsPage} />
-                                                                <Route path="/chit-fund/accountant/flexible-groups/:groupId" component={FlexibleGroupsPage} />
+                                                                <Route exact path="/chit-fund/accountant/flexible-groups/:groupId/prebooking" component={FlexiblePrebookingPage} />
+                                                                <Route exact path="/chit-fund/accountant/flexible-groups/:groupId" component={FlexibleGroupsPage} />
                                                                 <Route path="/chit-fund/accountant/groups/:groupId/auctions/winner/:reserve/winner" component={Winner} />
                                                                 <Route path="/chit-fund/accountant/groups/:groupId/auctions" component={AuctionsPage} />
                                                                 <Route path="/chit-fund/accountant/groups/:groupId/auctions/*" component={AuctionsPage} />

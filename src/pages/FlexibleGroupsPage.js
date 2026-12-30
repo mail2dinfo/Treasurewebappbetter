@@ -255,6 +255,7 @@ const AddPayableModal = ({
   groupAmount,
   defaultDate,
   existingPayables = [],
+  prebookings = [],
   saving,
   onSubmit,
 }) => {
@@ -265,10 +266,21 @@ const AddPayableModal = ({
   const [confirming, setConfirming] = useState(false);
 
   const paidIds = new Set((paidSubscriberIds || []).map((id) => String(id)));
+  const dueNumberValueForFilter = parseInt(dueNumber, 10);
+  const dueLocks = (prebookings || []).filter((row) => (
+    Number(row.due_number) === dueNumberValueForFilter
+    && String(row.status || '').toUpperCase() === 'PREBOOKED'
+  ));
+  const allowedPrebookIds = new Set(
+    dueLocks.map((row) => String(row.group_subscriber_id))
+  );
   const unpaidSubscribers = (subscribers || []).filter((s) => {
     const id = s.group_subscriber_id || s.id;
-    return id && !paidIds.has(String(id));
+    if (!id || paidIds.has(String(id))) return false;
+    if (!dueLocks.length) return true;
+    return allowedPrebookIds.has(String(id));
   });
+  const dueLockNames = [...new Set(dueLocks.map((row) => row.name).filter(Boolean))];
 
   const selectedSharePct = (sub) => {
     let pct = Number(sub?.accountshare_percentage);
@@ -316,6 +328,12 @@ const AddPayableModal = ({
     }
     if (!Number.isFinite(dueNumberValue) || dueNumberValue < 1) {
       toast.error('Enter due number');
+      return;
+    }
+    if (dueLocks.length && !allowedPrebookIds.has(String(groupSubscriberId))) {
+      toast.error(
+        `Due ${dueNumberValue} is prebooked for ${dueLockNames.join(', ') || 'another subscriber'}. Please remove the prebooking before you do Add payable. Or prebook this subscriber for Due ${dueNumberValue} on the Prebooking screen to add payable.`
+      );
       return;
     }
     setConfirming(true);
@@ -430,7 +448,9 @@ const AddPayableModal = ({
               </select>
             ) : (
               <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                All subscribers already have a prize.
+                {dueLocks.length
+                  ? `Due ${dueNumberValueForFilter} is prebooked for ${dueLockNames.join(', ') || 'another subscriber'}. Please remove the prebooking before you do Add payable. Or prebook this subscriber for Due ${dueNumberValueForFilter} on the Prebooking screen to add payable.`
+                  : 'All subscribers already have a prize.'}
               </p>
             )}
           </div>
@@ -951,6 +971,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
   const { user } = useUserContext();
   const { groupId } = useParams();
   const [dueStatus, setDueStatus] = useState(null);
+  const [prebookBoard, setPrebookBoard] = useState(null);
   const [showPayable, setShowPayable] = useState(false);
   const [showDues, setShowDues] = useState(false);
   const [savingPayable, setSavingPayable] = useState(false);
@@ -989,6 +1010,16 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
       const body = await res.json();
       if (res.ok && !body.error) {
         setDueStatus(body.results || body);
+      }
+      const prebookRes = await fetch(`${API_BASE_URL}/flexible-groups/${groupId}/prebookings`, {
+        headers: { Authorization: `Bearer ${user.results.token}` },
+      });
+      const prebookType = prebookRes.headers.get('content-type') || '';
+      if (prebookType.includes('application/json')) {
+        const prebookBody = await prebookRes.json();
+        if (prebookRes.ok && !prebookBody.error) {
+          setPrebookBoard(prebookBody.results || prebookBody);
+        }
       }
     } catch (error) {
       console.error(error);
@@ -1200,6 +1231,8 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
             }
             dueMonthsProcessed={dueStatus?.due_month_count || 0}
             dueMonthsTotal={dueStatus?.tenure || results.totalTenture || 0}
+            prebookedCount={(prebookBoard?.prebookings || []).length}
+            prebookSlotCount={prebookBoard?.slot_count || dueStatus?.members?.length || 0}
           />
 
           {dueStatus?.is_extension && dueStatus?.can_add_dues && (
@@ -1419,6 +1452,7 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
         groupAmount={results.amount}
         defaultDate={nextAuctionDate}
         existingPayables={payables}
+        prebookings={prebookBoard?.prebookings || []}
         saving={savingPayable}
         onSubmit={submitPayable}
       />

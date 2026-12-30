@@ -26,6 +26,8 @@ const GroupDetailsCard = ({
     payablesTotal,
     dueMonthsProcessed,
     dueMonthsTotal,
+    prebookedCount,
+    prebookSlotCount,
 }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const { user } = useUserContext();
@@ -141,11 +143,14 @@ const GroupDetailsCard = ({
         // Redirect to the YourDuePage for the specific groupId
         history.push(`${basePath}/groups/${groupId}/customer-due`);
     };
+    const handlePrebookingClick = () => {
+        history.push(`${basePath}/flexible-groups/${groupId}/prebooking`);
+    };
     const isFlexible = String(groupType || "").toUpperCase() === "FLEXIBLE";
     const circleSize = compact ? 'w-28 h-28 sm:w-32 sm:h-32' : 'w-20 h-20';
     const circleText = compact ? 'text-white font-bold text-base sm:text-xl' : 'text-white font-bold text-lg';
     const highlightCols = isFlexible
-        ? (canViewReceivables ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2')
+        ? (canViewReceivables ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3')
         : (canViewReceivables ? 'grid-cols-3' : 'grid-cols-1');
 
     return (
@@ -176,6 +181,15 @@ const GroupDetailsCard = ({
                                 </div>
                                 <p className="text-sm font-medium text-gray-700">Receivables</p>
                                 <p className="text-xs text-gray-500">Due months processed</p>
+                            </div>
+                            <div className="text-center cursor-pointer group" onClick={handlePrebookingClick}>
+                                <div className={`${circleSize} bg-gradient-to-br from-amber-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg group-hover:shadow-xl transition-all duration-300 px-2`}>
+                                    <span className={circleText}>
+                                        {prebookedCount || 0} / {prebookSlotCount || payablesTotal || 0}
+                                    </span>
+                                </div>
+                                <p className="text-sm font-medium text-gray-700">Prebooking</p>
+                                <p className="text-xs text-gray-500">Booked / Dues</p>
                             </div>
                         </>
                     ) : (
