@@ -9,7 +9,6 @@ import {
     CHIT_GRANULAR_FEATURES,
     CHIT_HIDDEN_FEATURE_KEYS,
     CHIT_LEGACY_TO_GRANULAR,
-    CHIT_MANAGER_DEFAULT_FEATURES,
     featuresAssignableToRole,
     toFallbackFeature,
 } from '../utils/chitPermissionCatalog';
@@ -709,7 +708,7 @@ const FALLBACK_APP_CATALOG = [
     },
 ];
 
-const CHIT_FEATURE_ORDER = CHIT_MANAGER_DEFAULT_FEATURES;
+const CHIT_FEATURE_ORDER = CHIT_GRANULAR_FEATURES.map((feature) => feature.featureKey);
 const CHIT_CATEGORY_ORDER = CHIT_FEATURE_CATEGORIES;
 
 const sortChitFeatures = (features) => [...features].sort((left, right) => {
@@ -853,8 +852,10 @@ const getDefaultPermissions = (role, app) => {
     const roleCode = getRoleCode(role);
     const appCode = getAppCode(app);
     if (roleCode === 'MANAGER' && appCode !== 'VEHICLE_FINANCE') {
-        // Chit Manager "Select all" = every granular feature in the catalog.
-        return getStep3Features(app).map(getFeatureKey).filter(Boolean);
+        // Chit Manager defaults exclude owner-granted display control.
+        return getStep3Features(app)
+            .map(getFeatureKey)
+            .filter((key) => key && key !== 'chit_subscriber_group_display');
     }
     // VF Manager (and all other roles): catalog default_roles only.
     return getStep3Features(app)

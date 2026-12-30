@@ -1,4 +1,5 @@
 import React from 'react';
+import { getSubscriberDisplay } from '../../../utils/subscriberGroupDisplay';
 
 const GroupHeader = ({ groupDetails }) => {
     const {
@@ -14,6 +15,29 @@ const GroupHeader = ({ groupDetails }) => {
         commissionAmount,
         commissionType
     } = groupDetails;
+    const display = getSubscriberDisplay(groupDetails);
+    const infoCards = [
+        display.show_start_date && {
+            key: 'startDate',
+            label: 'Start Date',
+            value: startDate ? new Date(startDate).toLocaleDateString() : '-',
+        },
+        display.show_end_date && {
+            key: 'endDate',
+            label: 'End Date',
+            value: endDate ? new Date(endDate).toLocaleDateString() : '-',
+        },
+        display.show_commission && {
+            key: 'commission',
+            label: 'Commission',
+            value: `₹${commissionAmount}`,
+        },
+        display.show_commission_type && {
+            key: 'commissionType',
+            label: 'Type',
+            value: commissionType,
+        },
+    ].filter(Boolean);
 
     const getGroupTypeColor = (type) => {
         switch (type) {
@@ -50,24 +74,16 @@ const GroupHeader = ({ groupDetails }) => {
             </div>
 
             {/* Info Grid - Compact Layout */}
+            {infoCards.length > 0 && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 mb-4">
-                <div className="text-center bg-white/10 rounded-md p-3 backdrop-blur-sm">
-                    <div className="text-xs opacity-90 mb-1 font-medium">Start Date</div>
-                    <div className="text-sm font-bold">{new Date(startDate).toLocaleDateString()}</div>
+                {infoCards.map((card) => (
+                <div key={card.key} className="text-center bg-white/10 rounded-md p-3 backdrop-blur-sm">
+                    <div className="text-xs opacity-90 mb-1 font-medium">{card.label}</div>
+                    <div className="text-sm font-bold">{card.value}</div>
                 </div>
-                <div className="text-center bg-white/10 rounded-md p-3 backdrop-blur-sm">
-                    <div className="text-xs opacity-90 mb-1 font-medium">End Date</div>
-                    <div className="text-sm font-bold">{new Date(endDate).toLocaleDateString()}</div>
-                </div>
-                <div className="text-center bg-white/10 rounded-md p-3 backdrop-blur-sm">
-                    <div className="text-xs opacity-90 mb-1 font-medium">Commission</div>
-                    <div className="text-sm font-bold">₹{commissionAmount}</div>
-                </div>
-                <div className="text-center bg-white/10 rounded-md p-3 backdrop-blur-sm">
-                    <div className="text-xs opacity-90 mb-1 font-medium">Type</div>
-                    <div className="text-sm font-bold">{commissionType}</div>
-                </div>
+                ))}
             </div>
+            )}
 
             {/* Status Row - Compact Layout */}
             <div className="flex flex-wrap gap-2 lg:gap-3 justify-center lg:justify-start">

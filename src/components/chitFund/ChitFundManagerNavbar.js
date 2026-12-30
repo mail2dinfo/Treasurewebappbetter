@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useHistory, useLocation } from 'react-router-dom';
-import { FiChevronDown, FiCreditCard, FiFileText, FiHome, FiUsers, FiLayers, FiLogOut, FiMapPin, FiMenu, FiPackage, FiTrendingDown, FiTrendingUp, FiUserPlus } from 'react-icons/fi';
+import { FiChevronDown, FiCreditCard, FiEye, FiFileText, FiHome, FiUsers, FiLayers, FiLogOut, FiMapPin, FiMenu, FiPackage, FiTrendingDown, FiTrendingUp, FiUserPlus } from 'react-icons/fi';
 import { useUserContext } from '../../context/user_context';
 import { usePlatformAccess } from '../../context/platformAccess_context';
 import { CHIT_NAV_ANY } from '../../utils/chitPermissionCatalog';
@@ -51,6 +51,7 @@ const ChitFundManagerNavbar = () => {
         { path: '/chit-fund/manager/areas', label: 'Area', icon: FiMapPin, requiredFeatures: CHIT_NAV_ANY.areas },
         { path: '/chit-fund/manager/products', label: 'Products', icon: FiPackage, requiredFeatures: CHIT_NAV_ANY.products },
         { path: '/chit-fund/manager/employees', label: 'Employee', icon: FiUserPlus, requiredFeatures: CHIT_NAV_ANY.employees },
+        { path: '/chit-fund/manager/subscriber-groups', label: 'Subscriber groups', icon: FiEye, requiredFeatures: ['chit_subscriber_group_display'] },
     ].filter((item) => canAccessAny(item.requiredFeatures));
     const canViewAreaReport = canAccessAny(CHIT_NAV_ANY.reportAreaWise);
     const canViewSubscriberReport = canAccessAny(CHIT_NAV_ANY.reportSubscriberOutstanding);

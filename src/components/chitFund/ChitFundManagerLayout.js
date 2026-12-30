@@ -48,6 +48,7 @@ const SubscriberProfile = lazy(() => import('../../pages/SubscriberProfile'));
 const SubscriberPasswordUpdate = lazy(() => import('../../pages/SubscriberPasswordUpdate'));
 const ProductsPage = lazy(() => import('../../pages/ProductsPage'));
 const Ledger = lazy(() => import('../../pages/Ledger'));
+const ManageSubscriberGroups = lazy(() => import('../ManageSubscriberGroups'));
 
 const ChitFundManagerLayout = () => {
     const platform = usePlatformAccess();
@@ -69,6 +70,7 @@ const ChitFundManagerLayout = () => {
         [CHIT_NAV_ANY.employees, '/chit-fund/manager/employees'],
         [CHIT_NAV_ANY.reportAreaWise, '/chit-fund/manager/reports/area-wise'],
         [CHIT_NAV_ANY.reportSubscriberOutstanding, '/chit-fund/manager/reports/subscriber-outstanding'],
+        [['chit_subscriber_group_display'], '/chit-fund/manager/subscriber-groups'],
     ].find(([featureKeys]) => canAccessAny(featureKeys))?.[1] || '/app-selection';
     const guardedRoute = (Component, featureKeys, routeProps) => (
         (Array.isArray(featureKeys) ? canAccessAny(featureKeys) : canAccess(featureKeys))
@@ -144,6 +146,17 @@ const ChitFundManagerLayout = () => {
                                                                     backPath="/chit-fund/manager/home"
                                                                     pageTitle="Chit Fund Employees"
                                                                 />
+                                                            )
+                                                            : <Redirect to={firstAllowedPath} />
+                                                    )} />
+                                                    <Route exact path="/chit-fund/manager/subscriber-groups" render={() => (
+                                                        canAccess('chit_subscriber_group_display')
+                                                            ? (
+                                                                <div className="max-w-3xl mx-auto px-4 py-6">
+                                                                    <h1 className="text-xl font-semibold text-gray-800 mb-1">Manage subscriber groups</h1>
+                                                                    <p className="text-sm text-gray-500 mb-4">Choose which group details subscribers can see</p>
+                                                                    <ManageSubscriberGroups />
+                                                                </div>
                                                             )
                                                             : <Redirect to={firstAllowedPath} />
                                                     )} />

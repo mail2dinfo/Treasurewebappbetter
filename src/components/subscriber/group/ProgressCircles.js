@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import AdvanceModal from './AdvanceModal';
+import { getSubscriberDisplay, isSubscriberCircleVisible } from '../../../utils/subscriberGroupDisplay';
 
 const ProgressCircles = ({ groupDetails, selectedCircle, onCircleClick, auctionStatus: realTimeAuctionStatus, groupAccountId }) => {
     const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
@@ -36,6 +37,7 @@ const ProgressCircles = ({ groupDetails, selectedCircle, onCircleClick, auctionS
     const dynamicCreditAmount = calculateDynamicCredit();
 
     const isFlexible = String(groupDetails?.type || '').toUpperCase() === 'FLEXIBLE';
+    const display = getSubscriberDisplay(groupDetails);
 
     const circles = [
         {
@@ -78,7 +80,7 @@ const ProgressCircles = ({ groupDetails, selectedCircle, onCircleClick, auctionS
             color: '#9C27B0',
             icon: '💎'
         }
-    ].filter(Boolean);
+    ].filter(Boolean).filter((circle) => isSubscriberCircleVisible(circle.id, display, { isFlexible }));
 
     const history = useHistory();
     const { groupId, grpSubId } = useParams();
@@ -102,6 +104,7 @@ const ProgressCircles = ({ groupDetails, selectedCircle, onCircleClick, auctionS
 
     // Check if there are pending dues - multiple ways to detect
     const hasPendingDues = () => {
+        if (!display.show_due) return false;
         return (
             (groupDetails?.pendingAmount > 0) ||
             (groupDetails?.totalDue > 0 && groupDetails?.paidAmount < groupDetails?.totalDue) ||
@@ -148,6 +151,10 @@ const ProgressCircles = ({ groupDetails, selectedCircle, onCircleClick, auctionS
         }
         return null;
     };
+
+    if (!circles.length) {
+        return null;
+    }
 
     return (
         <>

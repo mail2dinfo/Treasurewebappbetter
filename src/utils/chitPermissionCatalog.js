@@ -58,6 +58,7 @@ export const CHIT_GRANULAR_FEATURES = [
     { featureKey: 'chit_subscriber_add', displayName: 'Add Subscriber', category: 'Subscribers', defaultRoles: ['MANAGER'] },
     { featureKey: 'chit_subscriber_delete', displayName: 'Delete Subscriber', category: 'Subscribers', defaultRoles: ['MANAGER'] },
     { featureKey: 'chit_subscriber_change_password', displayName: 'Change Password for Subscriber', category: 'Subscribers', defaultRoles: ['MANAGER'] },
+    { featureKey: 'chit_subscriber_group_display', displayName: 'Manage subscriber groups', category: 'Subscribers', defaultRoles: [] },
 
     // Receivables — View + Pay (collector portal receivables)
     { featureKey: 'chit_receivables_view', displayName: 'View Receivables', category: 'Receivables', defaultRoles: ['MANAGER', 'ACCOUNTANT', 'COLLECTOR'] },
@@ -167,7 +168,9 @@ export const CHIT_NAV_ANY = {
     ledger: ['chit_ledger_view', 'chit_ledger_add_entry', 'chit_ledger'],
 };
 
-export const CHIT_MANAGER_DEFAULT_FEATURES = CHIT_GRANULAR_FEATURES.map((feature) => feature.featureKey);
+export const CHIT_MANAGER_DEFAULT_FEATURES = CHIT_GRANULAR_FEATURES
+    .map((feature) => feature.featureKey)
+    .filter((featureKey) => featureKey !== 'chit_subscriber_group_display');
 
 /**
  * Expand a granted key to what it covers.

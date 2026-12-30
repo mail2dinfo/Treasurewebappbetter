@@ -9,6 +9,7 @@ import ManageGroups from '../components/ManageGroups';
 import PersonalSettings from '../components/PersonalSettings';
 import PlatformEmployeesPage from '../pages/PlatformEmployeesPage';
 import LedgerCategories from '../components/LedgerCategories';
+import ManageSubscriberGroups from '../components/ManageSubscriberGroups';
 
 const SECTION_META = {
     personalsettings: {
@@ -48,6 +49,10 @@ const SECTION_META = {
         title: 'Ledger Categories',
         subtitle: 'Manage categories used in ledger Add Entry',
     },
+    managesubscribergroups: {
+        title: 'Manage subscriber groups',
+        subtitle: 'Choose which group details subscribers can see',
+    },
 };
 
 function AdminSettings() {
@@ -85,6 +90,8 @@ function AdminSettings() {
                 return <ManageGroups />;
             case 'ledgercategories':
                 return <LedgerCategories />;
+            case 'managesubscribergroups':
+                return <ManageSubscriberGroups />;
             default:
                 return (
                     <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-16 text-center">

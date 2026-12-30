@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiMapPin, FiUsers, FiLayers, FiTag } from 'react-icons/fi';
+import { FiMapPin, FiUsers, FiLayers, FiTag, FiEye } from 'react-icons/fi';
 
 const MENU_ITEMS = [
     {
@@ -25,6 +25,12 @@ const MENU_ITEMS = [
         label: 'Categories',
         description: 'Ledger entry categories',
         icon: FiTag,
+    },
+    {
+        id: 'managesubscribergroups',
+        label: 'Manage subscriber groups',
+        description: 'Show or hide subscriber group items',
+        icon: FiEye,
     },
 ];
 

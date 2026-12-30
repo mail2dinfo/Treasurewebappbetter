@@ -6,6 +6,11 @@ import ProgressCircles from '../../components/subscriber/group/ProgressCircles';
 import CircleContentDisplay from '../../components/subscriber/group/CircleContentDisplay';
 import io from 'socket.io-client';
 import { WEBSOCKET_URL } from '../../utils/apiConfig';
+import {
+    firstVisibleSubscriberCircle,
+    getSubscriberDisplay,
+    isSubscriberCircleVisible,
+} from '../../utils/subscriberGroupDisplay';
 
 const SubscriberGroupDetails = () => {
     const { groupId, grpSubId } = useParams();
@@ -51,6 +56,15 @@ const SubscriberGroupDetails = () => {
             console.log('Final status:', status);
         }
     }, [groupDetails]);
+
+    useEffect(() => {
+        if (!groupDetails) return;
+        const isFlexible = String(groupDetails.type || '').toUpperCase() === 'FLEXIBLE';
+        const display = getSubscriberDisplay(groupDetails);
+        if (!isSubscriberCircleVisible(selectedCircle, display, { isFlexible })) {
+            setSelectedCircle(firstVisibleSubscriberCircle(display, { isFlexible }));
+        }
+    }, [groupDetails, selectedCircle]);
 
     // Debug: Monitor state changes
     useEffect(() => {
@@ -262,12 +276,18 @@ const SubscriberGroupDetails = () => {
                     />
 
                     {/* Dynamic Content Display */}
+                    {selectedCircle && isSubscriberCircleVisible(
+                        selectedCircle,
+                        getSubscriberDisplay(groupDetails),
+                        { isFlexible: String(groupDetails.type || '').toUpperCase() === 'FLEXIBLE' }
+                    ) && (
                     <CircleContentDisplay
                         selectedCircle={selectedCircle}
                         groupDetails={groupDetails}
                         auctionStatus={auctionStatus}
                         groupAccountId={groupAccountId}
                     />
+                    )}
                 </div>
             </div>
         </div>
