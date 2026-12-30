@@ -30,6 +30,7 @@ const GroupsPage = lazy(() => import('../../pages/GroupsPage'));
 const AdaptiveGroupsPage = lazy(() => import('../../pages/AdaptiveGroupsPage'));
 const FlexibleGroupsPage = lazy(() => import('../../pages/FlexibleGroupsPage'));
 const FlexiblePrebookingPage = lazy(() => import('../../pages/FlexiblePrebookingPage'));
+const PrebookListPage = lazy(() => import('../../pages/PrebookListPage'));
 const DashboardPage = lazy(() => import('../../pages/DashboardPage'));
 const Subscribers = lazy(() => import('../Subscribers'));
 const GroupStepForm = lazy(() => import('../../pages/MultiStepGroupCreation_New/MultiStepForm'));
@@ -121,6 +122,7 @@ const ChitFundManagerLayout = () => {
                                                     <Route exact path="/chit-fund/manager/subscriber/:id/update-password" render={(props) => guardedRoute(SubscriberPasswordUpdate, 'chit_subscriber_change_password', props)} />
                                                     <Route exact path="/chit-fund/manager/subscriber/:id" render={(props) => guardedRoute(SubscriberProfile, 'chit_subscriber_view', props)} />
                                                     <Route exact path="/chit-fund/manager/adaptive-groups/:groupId" render={(props) => guardedRoute(AdaptiveGroupsPage, CHIT_NAV_ANY.groups, props)} />
+                                                    <Route exact path="/chit-fund/manager/prebook-list" render={(props) => guardedRoute(PrebookListPage, CHIT_NAV_ANY.groups, props)} />
                                                     <Route exact path="/chit-fund/manager/flexible-groups/:groupId/prebooking" render={(props) => guardedRoute(FlexiblePrebookingPage, CHIT_NAV_ANY.groups, props)} />
                                                     <Route exact path="/chit-fund/manager/flexible-groups/:groupId" render={(props) => guardedRoute(FlexibleGroupsPage, CHIT_NAV_ANY.groups, props)} />
                                                     <Route exact path="/chit-fund/manager/groups/:groupId/auctions/winner/:reserve/winner" render={(props) => guardedRoute(Winner, 'chit_auction_manage', props)} />

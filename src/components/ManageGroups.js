@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useGroupsDetailsContext } from '../context/groups_context';
 import { toast, ToastContainer } from 'react-toastify';
 import { FiTrash2, FiAlertTriangle, FiLoader, FiSearch, FiFilter, FiX, FiGrid, FiList } from 'react-icons/fi';
@@ -19,6 +19,8 @@ const ManageGroups = () => {
     const [amountFilter, setAmountFilter] = useState('');
     const [showFilters, setShowFilters] = useState(false);
     const [viewMode, setViewMode] = useState('list');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
 
     // Filter groups based on search term and amount
     const filteredGroups = useMemo(() => {
@@ -32,6 +34,17 @@ const ManageGroups = () => {
             return matchesSearch && matchesAmount;
         });
     }, [groups, searchTerm, amountFilter]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm, amountFilter, pageSize, viewMode]);
+
+    const totalItems = filteredGroups.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1);
+    const currentPage = Math.min(page, totalPages);
+    const startIndex = totalItems === 0 ? 0 : (currentPage - 1) * pageSize;
+    const endIndex = Math.min(startIndex + pageSize, totalItems);
+    const pagedGroups = filteredGroups.slice(startIndex, endIndex);
 
     // Clear all filters
     const clearFilters = () => {
@@ -243,7 +256,7 @@ const ManageGroups = () => {
                             : 'flex flex-col gap-3'
                     }
                 >
-                    {filteredGroups.map((group) => (
+                    {pagedGroups.map((group) => (
                         <div
                             key={group.id}
                             className={`bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow ${
@@ -325,6 +338,54 @@ const ManageGroups = () => {
                             </div>
                         </div>
                     ))}
+                </div>
+            )}
+
+            {filteredGroups.length > 0 && (
+                <div className="mt-4 bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600">
+                            <span>
+                                Showing <span className="font-semibold text-gray-900">{startIndex + 1}</span> to{' '}
+                                <span className="font-semibold text-gray-900">{endIndex}</span> of{' '}
+                                <span className="font-semibold text-gray-900">{totalItems}</span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <label htmlFor="manage-groups-page-size" className="text-sm text-gray-600">Per page</label>
+                                <select
+                                    id="manage-groups-page-size"
+                                    value={pageSize}
+                                    onChange={(e) => setPageSize(Number(e.target.value))}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                                >
+                                    {[10, 20, 50].map((size) => (
+                                        <option key={size} value={size}>{size}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                disabled={currentPage === 1}
+                                className="min-w-[40px] h-10 px-3 rounded-lg text-sm font-semibold bg-gray-100 text-gray-700 disabled:text-gray-400"
+                            >
+                                Prev
+                            </button>
+                            <span className="px-3 text-sm font-semibold text-gray-800">
+                                {currentPage} / {totalPages}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                disabled={currentPage === totalPages}
+                                className="min-w-[40px] h-10 px-3 rounded-lg text-sm font-semibold bg-gray-100 text-gray-700 disabled:text-gray-400"
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 

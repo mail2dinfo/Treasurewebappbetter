@@ -533,16 +533,25 @@ const HomePage = ({
                   Groups ({groups.length})
                 </h1>
               </div>
-              {canCreateGroup && (alwaysShowCreateGroup || groups.length === 0) && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
-                  onClick={handleStartGroup}
+                  className="inline-flex items-center justify-center gap-2 bg-white hover:bg-red-50 text-red-700 border border-red-200 px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
+                  onClick={() => history.push(`${basePath}/prebook-list`)}
                 >
-                  <FiPlus className="w-4 h-4" />
-                  Start a group
+                  Prebook List
                 </button>
-              )}
+                {canCreateGroup && (alwaysShowCreateGroup || groups.length === 0) && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
+                    onClick={handleStartGroup}
+                  >
+                    <FiPlus className="w-4 h-4" />
+                    Start a group
+                  </button>
+                )}
+              </div>
             </div>
 
             {groups.length === 0 ? (
