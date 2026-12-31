@@ -89,7 +89,7 @@ function AddAob() {
       {canAddArea ? (
         <form onSubmit={handleSubmit} className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4 sm:p-5 mb-5">
           <label className="block text-sm font-semibold text-gray-800 mb-2" htmlFor="new-area-input">
-            + Add New Area
+            Add New Area
           </label>
           <div className="flex flex-col sm:flex-row gap-2">
             <input
@@ -107,7 +107,7 @@ function AddAob() {
               className="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl font-semibold shadow-sm"
             >
               <FiPlus className="w-5 h-5" />
-              {isSaving ? 'Adding…' : '+ Add New Area'}
+              {isSaving ? 'Adding…' : 'Add New Area'}
             </button>
           </div>
         </form>
@@ -150,7 +150,7 @@ function AddAob() {
           </div>
         ) : (
           <div className="px-4 py-10 text-center text-sm text-gray-500">
-            No areas yet. Use + Add New Area above to create one.
+            No areas yet. Use Add New Area above to create one.
           </div>
         )}
       </div>

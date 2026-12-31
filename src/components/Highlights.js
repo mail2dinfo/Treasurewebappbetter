@@ -3,13 +3,14 @@ import { useUserContext } from '../context/user_context';
 import { useLedgerAccountContext } from "../context/ledgerAccount_context";
 import { useCompanySubscriberContext } from '../context/companysubscriber_context';
 import { usePayablesContext } from '../context/payables_context';
-import { useHistory, Link } from 'react-router-dom';
+import { useHistory, Link, useLocation } from 'react-router-dom';
 import { useReceivablesContext } from '../context/receivables_context';
 import { useChitHomeContext } from '../context/chitHome_context';
 import { Users, UserPlus, ArrowRight, Plus, Calendar, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 
 const Highlights = ({ groups, premium }) => {
   const history = useHistory();
+  const location = useLocation();
   const { user } = useUserContext();
   const { ledgerAccounts } = useLedgerAccountContext();
   const { companySubscribers } = useCompanySubscriberContext();
@@ -40,6 +41,10 @@ const Highlights = ({ groups, premium }) => {
   const goToLedger = () => history.push('/chit-fund/user/ledger');
   const goToReceivables = () => history.push('/chit-fund/user/receivables');
   const goToPayables = () => history.push('/chit-fund/user/payables');
+  const goToGroups = () => {
+    const base = location.pathname.match(/^(\/chit-fund\/[^/]+)/)?.[1] || '/chit-fund/user';
+    history.push(`${base}/groups`);
+  };
 
   useEffect(() => {
     if (!chitHome?.unavailable) return;
@@ -91,15 +96,20 @@ const Highlights = ({ groups, premium }) => {
         {/* Main Dashboard Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
           {/* Groups */}
-          <div className="text-center">
+          <div className="text-center cursor-pointer" onClick={goToGroups}>
             <div className="relative w-32 h-32 mx-auto bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-2xl flex flex-col items-center justify-center mb-3 hover:from-blue-100 hover:to-blue-200 transition-all duration-200 shadow-sm">
               <div className="flex items-center gap-2 mb-1">
                 <Users size={20} className="text-blue-600" />
                 <span className="text-2xl font-bold text-gray-800">{groups.length}</span>
               </div>
               <button
+                type="button"
                 className="absolute -bottom-2 -right-2 w-8 h-8 bg-custom-red text-white rounded-full flex items-center justify-center hover:bg-red-700 transition-colors duration-200 shadow-lg"
-                onClick={handleStartGroup}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleStartGroup();
+                }}
+                aria-label="Start a group"
               >
                 <Plus size={16} />
               </button>
