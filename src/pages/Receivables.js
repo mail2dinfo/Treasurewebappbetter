@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useReceivablesContext } from '../context/receivables_context';
 import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiCreditCard, FiGrid, FiList, FiRefreshCw, FiDownload, FiChevronUp, FiChevronDown } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
@@ -45,8 +46,14 @@ const Receivable = () => {
   const [auctionDateFilter, setAuctionDateFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState(""); // if you want to implement area filter too
   const [selectedGroupId, setSelectedGroupId] = useState("");
+  const location = useLocation();
   const [sortKey, setSortKey] = useState(null);
   const [sortDir, setSortDir] = useState('asc');
+
+  useEffect(() => {
+    const groupId = new URLSearchParams(location.search).get('groupId');
+    if (groupId) setSelectedGroupId(groupId);
+  }, [location.search]);
 
 
   const formatCurrency = (amount) => {

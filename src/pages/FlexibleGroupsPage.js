@@ -3,7 +3,7 @@ import { useParams, useHistory, useLocation } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import styled from 'styled-components';
-import { FiPlus, FiX, FiList, FiTrash2, FiAlertTriangle } from 'react-icons/fi';
+import { FiPlus, FiX, FiList, FiTrash2, FiAlertTriangle, FiChevronUp, FiChevronDown } from 'react-icons/fi';
 import { useGroupDetailsContext } from '../context/group_context';
 import { useUserContext } from '../context/user_context';
 import { API_BASE_URL } from '../utils/apiConfig';
@@ -995,6 +995,10 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
   const [deletePreview, setDeletePreview] = useState(null);
   const [loadingDeletePreview, setLoadingDeletePreview] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [payableSortKey, setPayableSortKey] = useState('');
+  const [payableSortDir, setPayableSortDir] = useState('asc');
+  const [receivableSortKey, setReceivableSortKey] = useState('');
+  const [receivableSortDir, setReceivableSortDir] = useState('asc');
 
   const results = data?.results || {};
   const {
@@ -1203,10 +1207,104 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
     (sum, row) => sum + (Number(row.payable_amount) || 0),
     0
   );
+  const togglePayableSort = (key) => {
+    if (payableSortKey === key) {
+      setPayableSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setPayableSortKey(key);
+      setPayableSortDir(key === 'auct_date' ? 'desc' : 'asc');
+    }
+  };
+  const renderPayableSortHeader = (label, column) => {
+    const active = payableSortKey === column;
+    return (
+      <button
+        type="button"
+        onClick={() => togglePayableSort(column)}
+        className="inline-flex items-center gap-1.5 font-semibold text-red-800 hover:text-red-950"
+        title={`Sort by ${label} ${active && payableSortDir === 'asc' ? 'descending' : 'ascending'}`}
+      >
+        <span>{label}</span>
+        <span className="inline-flex flex-col leading-none -space-y-1" aria-hidden="true">
+          <FiChevronUp className={`w-3 h-3 ${active && payableSortDir === 'asc' ? 'text-red-800' : 'text-red-300'}`} />
+          <FiChevronDown className={`w-3 h-3 ${active && payableSortDir === 'desc' ? 'text-red-800' : 'text-red-300'}`} />
+        </span>
+      </button>
+    );
+  };
+  const sortedPayables = (() => {
+    if (!payableSortKey) return payables;
+    const dir = payableSortDir === 'desc' ? -1 : 1;
+    return [...payables].sort((a, b) => {
+      if (payableSortKey === 'auct_date') {
+        const aTime = new Date(a.auct_date || 0).getTime() || 0;
+        const bTime = new Date(b.auct_date || 0).getTime() || 0;
+        if (aTime === bTime) return 0;
+        return aTime > bTime ? dir : -dir;
+      }
+      if (payableSortKey === 'due_number') {
+        const aDue = Number(a.due_number) || 0;
+        const bDue = Number(b.due_number) || 0;
+        if (aDue === bDue) return 0;
+        return aDue > bDue ? dir : -dir;
+      }
+      if (payableSortKey === 'payable_amount') {
+        const aAmount = Number(a.payable_amount) || 0;
+        const bAmount = Number(b.payable_amount) || 0;
+        if (aAmount === bAmount) return 0;
+        return aAmount > bAmount ? dir : -dir;
+      }
+      const aName = String(a.name || a.firstname || '').toLowerCase();
+      const bName = String(b.name || b.firstname || '').toLowerCase();
+      if (aName === bName) return 0;
+      return aName > bName ? dir : -dir;
+    });
+  })();
   const receivablesTotalAmount = dueMonths.reduce(
     (sum, month) => sum + dueMonthTotal(month),
     0
   );
+  const toggleReceivableSort = (key) => {
+    if (receivableSortKey === key) {
+      setReceivableSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setReceivableSortKey(key);
+      setReceivableSortDir(key === 'auct_date' ? 'desc' : 'asc');
+    }
+  };
+  const renderReceivableSortHeader = (label, column) => {
+    const active = receivableSortKey === column;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleReceivableSort(column)}
+        className="inline-flex items-center gap-1.5 font-semibold text-red-800 hover:text-red-950"
+        title={`Sort by ${label} ${active && receivableSortDir === 'asc' ? 'descending' : 'ascending'}`}
+      >
+        <span>{label}</span>
+        <span className="inline-flex flex-col leading-none -space-y-1" aria-hidden="true">
+          <FiChevronUp className={`w-3 h-3 ${active && receivableSortDir === 'asc' ? 'text-red-800' : 'text-red-300'}`} />
+          <FiChevronDown className={`w-3 h-3 ${active && receivableSortDir === 'desc' ? 'text-red-800' : 'text-red-300'}`} />
+        </span>
+      </button>
+    );
+  };
+  const sortedDueMonths = (() => {
+    if (!receivableSortKey) return dueMonths;
+    const dir = receivableSortDir === 'desc' ? -1 : 1;
+    return [...dueMonths].sort((a, b) => {
+      if (receivableSortKey === 'auct_date') {
+        const aTime = new Date(a.auct_date || 0).getTime() || 0;
+        const bTime = new Date(b.auct_date || 0).getTime() || 0;
+        if (aTime === bTime) return 0;
+        return aTime > bTime ? dir : -dir;
+      }
+      const aAmount = dueMonthTotal(a);
+      const bAmount = dueMonthTotal(b);
+      if (aAmount === bAmount) return 0;
+      return aAmount > bAmount ? dir : -dir;
+    });
+  })();
 
   return (
     <>
@@ -1311,15 +1409,15 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-red-50 text-red-800">
-                      <th className="px-3 py-2 text-left font-semibold">Date</th>
-                      <th className="px-3 py-2 text-left font-semibold">Due no.</th>
-                      <th className="px-3 py-2 text-left font-semibold">Subscriber</th>
-                      <th className="px-3 py-2 text-left font-semibold">Prize</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderPayableSortHeader('Date', 'auct_date')}</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderPayableSortHeader('Due no.', 'due_number')}</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderPayableSortHeader('Subscriber', 'name')}</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderPayableSortHeader('Prize', 'payable_amount')}</th>
                       <th className="px-3 py-2 text-right"> </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {payables.map((p) => (
+                    {sortedPayables.map((p) => (
                       <tr key={p.payable_id} className="border-t border-red-50 hover:bg-red-50/40">
                         <td className="px-3 py-2.5 text-gray-700">{formatDisplayDate(p.auct_date)}</td>
                         <td className="px-3 py-2.5 font-semibold text-gray-900">{p.due_number || '—'}</td>
@@ -1388,13 +1486,13 @@ const FlexibleGroupsContent = ({ data, onRefresh }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-red-50 text-red-800">
-                      <th className="px-3 py-2 text-left font-semibold">Date</th>
-                      <th className="px-3 py-2 text-left font-semibold">Amount</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderReceivableSortHeader('Date', 'auct_date')}</th>
+                      <th className="px-3 py-2 text-left font-semibold">{renderReceivableSortHeader('Amount', 'amount')}</th>
                       <th className="px-3 py-2 text-right"> </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {dueMonths.map((month) => (
+                    {sortedDueMonths.map((month) => (
                       <tr
                         key={`${month.auct_date}-${month.group_account_id}`}
                         className="border-t border-red-50 hover:bg-red-50/40"

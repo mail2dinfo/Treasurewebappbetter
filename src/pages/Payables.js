@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { usePayablesContext } from '../context/payables_context';
 import { useAobContext } from '../context/aob_context';
 import { useUserContext } from '../context/user_context';
@@ -50,10 +51,16 @@ const Payables = () => {
   const [subscriberFilter, setSubscriberFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState("");
+  const location = useLocation();
 
   useEffect(() => {
     fetchAobs();
   }, []);
+
+  useEffect(() => {
+    const groupId = new URLSearchParams(location.search).get('groupId');
+    if (groupId) setSelectedGroupId(groupId);
+  }, [location.search]);
 
   useEffect(() => {
     setCurrentPage(1);

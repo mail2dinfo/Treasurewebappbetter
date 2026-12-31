@@ -25,6 +25,8 @@ const subscriberKey = (row) => String(row?.subscriber_id || row?.phone || row?.n
 
 const subscriberRegion = (row) => String(row?.aob || row?.area || row?.region || '').trim();
 
+const groupKey = (row) => String(row?.group_id || row?.group_name || '').trim();
+
 const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceivables }) => {
     const { user } = useUserContext();
     const { ledgerAccounts, fetchLedgerAccounts } = useLedgerAccountContext();
@@ -34,6 +36,7 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
 
     const [search, setSearch] = useState('');
     const [selectedKey, setSelectedKey] = useState('');
+    const [groupFilter, setGroupFilter] = useState('');
     const [checkedIds, setCheckedIds] = useState([]);
     const [paymentMethod, setPaymentMethod] = useState('');
     const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
@@ -45,6 +48,7 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
         if (!isOpen) return;
         setSearch('');
         setSelectedKey('');
+        setGroupFilter('');
         setCheckedIds([]);
         setPaymentMethod('');
         setPaymentDate(new Date().toISOString().split('T')[0]);
@@ -84,15 +88,39 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
         return (receivables || []).filter((row) => subscriberKey(row) === selectedKey && Number(row.rbdue) > 0);
     }, [receivables, selectedKey]);
 
+    const groupOptions = useMemo(() => {
+        const seen = new Map();
+        selectedReceivables.forEach((row) => {
+            const key = groupKey(row);
+            if (!key || seen.has(key)) return;
+            seen.set(key, row.group_name || 'Unnamed group');
+        });
+        return [...seen.entries()]
+            .map(([key, name]) => ({ key, name }))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+    }, [selectedReceivables]);
+
+    const visibleReceivables = useMemo(() => {
+        if (!groupFilter) return selectedReceivables;
+        return selectedReceivables.filter((row) => groupKey(row) === groupFilter);
+    }, [selectedReceivables, groupFilter]);
+
     const selectedSubscriber = allSubscribers.find((person) => person.key === selectedKey)
         || (receivables || []).find((row) => subscriberKey(row) === selectedKey);
 
-    const checkedRows = selectedReceivables.filter((row) => checkedIds.includes(row.id));
+    const checkedRows = visibleReceivables.filter((row) => checkedIds.includes(row.id));
     const total = checkedRows.reduce((sum, row) => sum + Number(row.rbdue || 0), 0);
 
     const selectSubscriber = (key) => {
         setSelectedKey(key);
+        setGroupFilter('');
         const rows = (receivables || []).filter((row) => subscriberKey(row) === key && Number(row.rbdue) > 0);
+        setCheckedIds(rows.map((row) => row.id));
+    };
+
+    const changeGroupFilter = (value) => {
+        setGroupFilter(value);
+        const rows = selectedReceivables.filter((row) => !value || groupKey(row) === value);
         setCheckedIds(rows.map((row) => row.id));
     };
 
@@ -453,6 +481,7 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
                                         type="button"
                                         onClick={() => {
                                             setSelectedKey('');
+                                            setGroupFilter('');
                                             setCheckedIds([]);
                                             setPaymentMethod('');
                                         }}
@@ -486,6 +515,20 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
                                         </div>
                                     </div>
 
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by group</label>
+                                        <select
+                                            value={groupFilter}
+                                            onChange={(e) => changeGroupFilter(e.target.value)}
+                                            className="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white"
+                                        >
+                                            <option value="">All groups</option>
+                                            {groupOptions.map((group) => (
+                                                <option key={group.key} value={group.key}>{group.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
                                     <div className="border border-gray-200 rounded-xl overflow-hidden">
                                         <div className="hidden sm:grid grid-cols-12 gap-2 bg-[#003366] text-white px-4 py-2.5 text-xs font-semibold uppercase tracking-wide">
                                             <span className="col-span-1">Pay</span>
@@ -495,7 +538,7 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
                                             <span className="col-span-2 text-right">Amount</span>
                                         </div>
                                         <div className="divide-y divide-gray-100">
-                                            {selectedReceivables.map((row) => (
+                                            {visibleReceivables.length ? visibleReceivables.map((row) => (
                                                 <label
                                                     key={row.id}
                                                     className={`px-4 py-3 flex items-start gap-3 sm:grid sm:grid-cols-12 sm:gap-2 sm:items-center cursor-pointer ${checkedIds.includes(row.id) ? 'bg-white' : 'bg-gray-50'}`}
@@ -518,7 +561,9 @@ const ReceivableBulkPaymentModal = ({ isOpen, onClose, receivables, fetchReceiva
                                                     <div className="hidden sm:block sm:col-span-2 text-sm text-gray-700">{formatReceivableDueNo(row)}</div>
                                                     <div className="sm:col-span-2 text-right font-bold text-red-700 mt-1 sm:mt-0">{formatCurrency(row.rbdue)}</div>
                                                 </label>
-                                            ))}
+                                            )) : (
+                                                <p className="px-4 py-6 text-sm text-center text-gray-500">No receivables match this group.</p>
+                                            )}
                                         </div>
                                         <div className="flex justify-between items-center px-4 py-3 bg-red-50 border-t border-red-100">
                                             <span className="font-semibold text-gray-800">Total to pay · {checkedRows.length} due{checkedRows.length === 1 ? '' : 's'}</span>

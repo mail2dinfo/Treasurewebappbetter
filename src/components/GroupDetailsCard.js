@@ -146,6 +146,12 @@ const GroupDetailsCard = ({
     const handlePrebookingClick = () => {
         history.push(`${basePath}/flexible-groups/${groupId}/prebooking`);
     };
+    const handlePayablesClick = () => {
+        history.push(`${basePath}/payables?groupId=${encodeURIComponent(groupId)}`);
+    };
+    const handleReceivablesClick = () => {
+        history.push(`${basePath}/receivables?groupId=${encodeURIComponent(groupId)}`);
+    };
     const isFlexible = String(groupType || "").toUpperCase() === "FLEXIBLE";
     const circleSize = compact ? 'w-28 h-28 sm:w-32 sm:h-32' : 'w-20 h-20';
     const circleText = compact ? 'text-white font-bold text-base sm:text-xl' : 'text-white font-bold text-lg';
@@ -164,8 +170,8 @@ const GroupDetailsCard = ({
                 <div className={`grid ${highlightCols} ${compact ? 'gap-3 sm:gap-6 mb-0' : 'gap-4 mb-8'}`}>
                     {isFlexible ? (
                         <>
-                            <div className="text-center">
-                                <div className={`${circleSize} bg-gradient-to-br from-red-500 to-red-700 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg px-2`}>
+                            <div className="text-center cursor-pointer group" onClick={handlePayablesClick}>
+                                <div className={`${circleSize} bg-gradient-to-br from-red-500 to-red-700 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg group-hover:shadow-xl transition-all duration-300 px-2`}>
                                     <span className={circleText}>
                                         {payablesSettled || 0} / {payablesTotal || 0}
                                     </span>
@@ -173,8 +179,8 @@ const GroupDetailsCard = ({
                                 <p className="text-sm font-medium text-gray-700">Payables</p>
                                 <p className="text-xs text-gray-500">Prize settled / Members</p>
                             </div>
-                            <div className="text-center">
-                                <div className={`${circleSize} bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg px-2`}>
+                            <div className="text-center cursor-pointer group" onClick={handleReceivablesClick}>
+                                <div className={`${circleSize} bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-lg group-hover:shadow-xl transition-all duration-300 px-2`}>
                                     <span className={circleText}>
                                         {dueMonthsProcessed || 0} / {dueMonthsTotal || 0}
                                     </span>
