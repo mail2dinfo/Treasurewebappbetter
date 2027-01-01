@@ -38,6 +38,14 @@ const formatCurrency = (value) =>
         maximumFractionDigits: 0,
     }).format(Number(value || 0));
 
+const formatMemory = (bytes) => {
+    const value = Number(bytes || 0);
+    if (value < 1024) return `${value} B`;
+    if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+    if (value < 1024 ** 3) return `${(value / (1024 ** 2)).toFixed(1)} MB`;
+    return `${(value / (1024 ** 3)).toFixed(2)} GB`;
+};
+
 const SuperAdminChitFundAnalytics = () => {
     const history = useHistory();
     const { user } = useUserContext();
@@ -88,6 +96,10 @@ const SuperAdminChitFundAnalytics = () => {
             subscriberCount: filteredUsers.reduce((sum, row) => sum + Number(row.subscriber_count || 0), 0),
             managerCount: filteredUsers.reduce((sum, row) => sum + Number(row.manager_count || 0), 0),
             collectorCount: filteredUsers.reduce((sum, row) => sum + Number(row.collector_count || 0), 0),
+            receivableCount: filteredUsers.reduce((sum, row) => sum + Number(row.receivable_count || 0), 0),
+            payableCount: filteredUsers.reduce((sum, row) => sum + Number(row.payable_count || 0), 0),
+            ledgerEntryCount: filteredUsers.reduce((sum, row) => sum + Number(row.ledger_entry_count || 0), 0),
+            memoryBytes: filteredUsers.reduce((sum, row) => sum + Number(row.memory_bytes || 0), 0),
             worth: filteredUsers.reduce((sum, row) => sum + Number(row.worth_of_business || 0), 0),
         }),
         [filteredUsers]
@@ -198,7 +210,11 @@ const SuperAdminChitFundAnalytics = () => {
                                                     {Number(row.group_count || 0)} chits ·{' '}
                                                     {Number(row.subscriber_count || 0)} subscribers ·{' '}
                                                     {Number(row.manager_count || 0)} managers ·{' '}
-                                                    {Number(row.collector_count || 0)} collectors
+                                                    {Number(row.collector_count || 0)} collectors ·{' '}
+                                                    {Number(row.receivable_count || 0)} receivables ·{' '}
+                                                    {Number(row.payable_count || 0)} payables ·{' '}
+                                                    {Number(row.ledger_entry_count || 0)} ledger entries ·{' '}
+                                                    {formatMemory(row.memory_bytes)}
                                                 </p>
                                             </div>
                                             <p className="shrink-0 text-sm font-bold text-slate-900">
@@ -230,6 +246,18 @@ const SuperAdminChitFundAnalytics = () => {
                                                     </th>
                                                     <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
                                                         No of collectors
+                                                    </th>
+                                                    <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                        No of receivables
+                                                    </th>
+                                                    <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                        No of payables
+                                                    </th>
+                                                    <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                        No of ledger entries
+                                                    </th>
+                                                    <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                        Total memory used
                                                     </th>
                                                     <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
                                                         Worth of business
@@ -278,6 +306,26 @@ const SuperAdminChitFundAnalytics = () => {
                                                             </span>
                                                         </td>
                                                         <td className="px-6 py-4 text-right">
+                                                            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-md bg-slate-100 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-900">
+                                                                {Number(row.receivable_count || 0)}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-right">
+                                                            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-md bg-slate-100 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-900">
+                                                                {Number(row.payable_count || 0)}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-right">
+                                                            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-md bg-slate-100 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-900">
+                                                                {Number(row.ledger_entry_count || 0)}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-right">
+                                                            <span className="inline-flex min-w-[2.5rem] items-center justify-center rounded-md bg-slate-100 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-900">
+                                                                {formatMemory(row.memory_bytes)}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-right">
                                                             <span className="inline-flex items-center justify-end rounded-md bg-blue-600 px-3 py-1.5 text-sm font-bold tabular-nums text-white">
                                                                 {formatCurrency(row.worth_of_business)}
                                                             </span>
@@ -301,6 +349,18 @@ const SuperAdminChitFundAnalytics = () => {
                                                     </td>
                                                     <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
                                                         {filteredTotals.collectorCount}
+                                                    </td>
+                                                    <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
+                                                        {filteredTotals.receivableCount}
+                                                    </td>
+                                                    <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
+                                                        {filteredTotals.payableCount}
+                                                    </td>
+                                                    <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
+                                                        {filteredTotals.ledgerEntryCount}
+                                                    </td>
+                                                    <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
+                                                        {formatMemory(filteredTotals.memoryBytes)}
                                                     </td>
                                                     <td className="px-6 py-3 text-right text-sm font-bold text-slate-900">
                                                         {formatCurrency(filteredTotals.worth)}

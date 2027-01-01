@@ -74,7 +74,7 @@ export const SUPER_ADMIN_ANALYTICS = [
     {
         id: 'chit-fund',
         name: 'Chit Fund Analytics',
-        description: 'Groups, companies, and subscriber stats',
+        description: 'Chits, subscribers, managers, collectors, receivables, payables, ledger entries, and memory',
         path: '/super-admin/chit-fund-analytics',
         isActive: true,
     },

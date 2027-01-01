@@ -160,7 +160,7 @@ const SuperAdminShell = ({
                     </header>
 
                     <main className="w-full px-4 py-4 text-left sm:px-6 sm:py-5 lg:px-8">
-                        <div className="mr-auto w-full max-w-5xl text-left">
+                        <div className="mr-auto w-full max-w-7xl text-left">
                             {children}
                         </div>
                     </main>
