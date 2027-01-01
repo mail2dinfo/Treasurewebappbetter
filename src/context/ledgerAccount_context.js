@@ -94,8 +94,8 @@ export const LedgerAccountProvider = ({ children }) => {
     if (!user?.results?.token) return undefined;
     const loadIfNeeded = () => {
       const path = window.location.pathname;
-      if (path.includes("/chit-fund/") && chitPathNeeds(path).ledgerAccounts && !hasLoadedRef.current) {
-        fetchLedgerAccounts();
+      if (path.includes("/chit-fund/") && chitPathNeeds(path).ledgerAccounts) {
+        fetchLedgerAccounts({ silent: hasLoadedRef.current });
       }
     };
     loadIfNeeded();

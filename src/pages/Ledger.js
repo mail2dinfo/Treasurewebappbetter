@@ -43,6 +43,7 @@ const LedgerPage = () => {
 
   useEffect(() => {
     groupsContext?.fetchAllGroups?.();
+    fetchLedgerAccounts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
