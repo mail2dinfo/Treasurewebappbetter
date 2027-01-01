@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useLedgerEntryContext } from "../context/ledgerEntry_context";
 import { useLedgerAccountContext } from "../context/ledgerAccount_context";
 import { useLedgerCategoryContext } from "../context/ledgerCategory_context";
@@ -28,6 +28,8 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
     setTempData(null);
     setAlert({ show: false, type: "", message: "" });
     setIsLoadingSubscribers(false);
+    setIsLoading(false);
+    submitLockRef.current = false;
 
     // Clear the group context when modal opens
     fetchGroupById(""); // This clears any previous group details
@@ -72,6 +74,7 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
   const [alert, setAlert] = useState({ show: false, type: "", message: "" });
 
   const [isLoading, setIsLoading] = useState(false);
+  const submitLockRef = useRef(false);
 
 
 
@@ -153,6 +156,9 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
     setAlert({ show, type, msg });
   };
   const handleConfirm = async () => {
+    if (submitLockRef.current || isLoading) return;
+    submitLockRef.current = true;
+
     console.log("=== CONFIRMATION STEP ===");
     console.log("Data being sent to backend:", tempData);
 
@@ -160,6 +166,7 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
     let successCount = 0;
     let errorCount = 0;
     const errors = [];
+    let keepFrozen = false;
 
     try {
       // Process multiple entries
@@ -193,8 +200,9 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
           showAlert(true, 'success', `Successfully added ${successCount} ledger entries!`);
         }
 
+        keepFrozen = true;
         setTimeout(() => {
-          handleClose();
+          handleClose({ force: true });
         }, 2000);
       } else {
         showAlert(true, 'danger', 'No entries were added successfully');
@@ -203,13 +211,18 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
       console.error("Error during confirmation:", error);
       showAlert(true, 'danger', 'An unexpected error occurred');
     }
-    setIsLoading(false);
+
+    if (!keepFrozen) {
+      submitLockRef.current = false;
+      setIsLoading(false);
+    }
   };
 
 
 
 
-  const handleClose = () => {
+  const handleClose = ({ force = false } = {}) => {
+    if (submitLockRef.current && !force) return;
     setFormData(defaultFormData);
     setSelectedGroupId("");
     setSelectedSubscriberIds([]);
@@ -218,6 +231,8 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
     setTempData(null);
     setAlert({ show: false, type: "", message: "" });
     setIsLoadingSubscribers(false);
+    setIsLoading(false);
+    submitLockRef.current = false;
 
     // Clear the group context when modal closes
     fetchGroupById(""); // This clears any group details
@@ -305,7 +320,8 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
           {/* Sticky Close Button */}
           <button
             onClick={handleClose}
-            className="absolute top-4 right-4 z-10 bg-white bg-opacity-90 hover:bg-opacity-100 text-gray-600 hover:text-gray-800 rounded-full p-2 shadow-lg transition-all duration-200"
+            disabled={isLoading}
+            className="absolute top-4 right-4 z-10 bg-white bg-opacity-90 hover:bg-opacity-100 text-gray-600 hover:text-gray-800 rounded-full p-2 shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -411,16 +427,17 @@ const AddEntryModal = ({ onClose, customersByGroup = {}, accounts = [] }) => {
                   <div className="flex gap-3">
                     <button
                       onClick={() => setIsConfirming(false)}
-                      className="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 px-4 rounded-lg font-medium transition-colors"
+                      disabled={isLoading}
+                      className="flex-1 bg-gray-500 hover:bg-gray-600 disabled:bg-gray-300 text-white py-3 px-4 rounded-lg font-medium transition-colors"
                     >
                       Edit
                     </button>
                     <button
                       onClick={handleConfirm}
-                      disabled={isConfirmDisabled()}
+                      disabled={isConfirmDisabled() || isLoading}
                       className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white py-3 px-4 rounded-lg font-medium transition-colors"
                     >
-                      Confirm
+                      {isLoading ? "Saving..." : "Confirm"}
                     </button>
                   </div>
                 </div>
