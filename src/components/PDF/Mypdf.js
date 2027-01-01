@@ -33,28 +33,41 @@ const styles = StyleSheet.create({
 
 
 
-const Mypdf = ({ tableData, tableHeaders, heading, companyData = {}, groupName = '' }) => {
+const Mypdf = ({
+    tableData,
+    tableHeaders,
+    heading,
+    companyData = {},
+    groupName = '',
+    orientation = 'portrait',
+    sections,
+}) => {
     // Add safety checks for required props
     const safeTableData = Array.isArray(tableData) ? tableData : [];
     const safeTableHeaders = Array.isArray(tableHeaders) ? tableHeaders : [];
     const safeHeading = heading || "Report";
     const safeCompanyData = companyData || {};
     const safeGroupName = String(groupName || '').trim();
+    const safeSections = Array.isArray(sections) && sections.length
+        ? sections
+        : [{ heading: safeHeading, tableHeaders: safeTableHeaders, tableData: safeTableData }];
 
     return (
         <Document>
-            <Page size="A4" style={styles.page}>
+            <Page size="A4" orientation={orientation === 'landscape' ? 'landscape' : 'portrait'} style={styles.page}>
                 <PDFHeader companyData={safeCompanyData} />
                 {safeGroupName ? (
                     <Text style={styles.groupName}>Group: {safeGroupName}</Text>
                 ) : null}
-                <View>
-                    <PDFTable
-                        tableHeaders={safeTableHeaders}
-                        data={safeTableData}
-                        heading={safeHeading}
-                    />
-                </View>
+                {safeSections.map((section, index) => (
+                    <View key={`${section?.heading || 'section'}-${index}`}>
+                        <PDFTable
+                            tableHeaders={Array.isArray(section?.tableHeaders) ? section.tableHeaders : []}
+                            data={Array.isArray(section?.tableData) ? section.tableData : []}
+                            heading={section?.heading || safeHeading}
+                        />
+                    </View>
+                ))}
             </Page>
         </Document>
     );

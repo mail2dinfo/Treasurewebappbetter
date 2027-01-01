@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2, FiRefreshCw } from "react-icons/fi";
+import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2, FiRefreshCw, FiDownload } from "react-icons/fi";
 import { GoArrowBoth } from "react-icons/go";
 import "../style/LedgerHeader.css";
 
@@ -12,6 +12,8 @@ const LedgerHeader = ({
   onDeleteAccount,
   onRefresh,
   isRefreshing = false,
+  onDownloadPdf,
+  onDownloadExcel,
 }) => {
   const [deletingId, setDeletingId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
@@ -102,6 +104,22 @@ const LedgerHeader = ({
           >
             <FiRefreshCw className={isRefreshing ? "is-spinning" : ""} />
             {isRefreshing ? "Refreshing…" : "Refresh"}
+          </button>
+          <button
+            type="button"
+            className="refresh-summary-btn"
+            onClick={onDownloadPdf}
+            disabled={!accounts?.length}
+          >
+            <FiDownload /> PDF
+          </button>
+          <button
+            type="button"
+            className="refresh-summary-btn"
+            onClick={onDownloadExcel}
+            disabled={!accounts?.length}
+          >
+            <FiDownload /> Excel
           </button>
           <button type="button" className="add-entry-btn" onClick={onAddClick}>
             + Add account

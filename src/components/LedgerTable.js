@@ -1,5 +1,6 @@
 import React from "react";
 import { useLedgerEntryContext } from "../context/ledgerEntry_context";
+import { summaryFromApiEntry } from "../utils/ledgerEntrySummary";
 
 const formatDate = (value) => {
   const date = new Date(value);
@@ -16,7 +17,63 @@ export const isFlaggedLedgerEntry = (entry) => {
   return /reversal|incorrect|correction|wrong entry|reverse:/i.test(text);
 };
 
-const LedgerTable = ({ entries: propEntries }) => {
+const accountForEntry = (entry, accounts) => {
+  const accountId = entry?.ledger_account_id || entry?.account?.id;
+  return (accounts || []).find((account) => String(account.id) === String(accountId)) || null;
+};
+
+const entryAccountSummary = (entry, accounts, entrySummaries) => {
+  const account = accountForEntry(entry, accounts);
+  const computed = entrySummaries?.get?.(String(entry?.id)) || summaryFromApiEntry(entry);
+  const opening = Number(
+    computed?.opening_balance
+    ?? entry?.account?.opening_balance
+    ?? account?.opening_balance
+    ?? 0
+  );
+  const current = Number(
+    computed?.current_balance
+    ?? entry?.balance_after
+    ?? 0
+  );
+  const diff = Math.abs(opening - current);
+  const status = current > opening ? "Profit" : current < opening ? "Loss" : "Break-even";
+  return {
+    accountName: computed?.account_name || entry?.account?.account_name || account?.account_name || "—",
+    opening,
+    credits: computed?.credits,
+    debits: computed?.debits,
+    current,
+    diff,
+    status,
+    entryCount: computed?.entry_count,
+    accountEntryCount: computed?.account_entry_count,
+  };
+};
+
+const EntryAccountSummaryTip = ({ entry, accounts, entrySummaries }) => {
+  const summary = entryAccountSummary(entry, accounts, entrySummaries);
+  const entriesLabel = summary.entryCount
+    ? (summary.accountEntryCount
+      ? `${summary.entryCount} of ${summary.accountEntryCount}`
+      : String(summary.entryCount))
+    : null;
+  return (
+    <div className="ledger-entry-summary-tip" role="tooltip">
+      <p className="ledger-entry-summary-tip-title">Account summary</p>
+      <p><span>Account</span> {summary.accountName}</p>
+      {entriesLabel && <p><span>Entries</span> {entriesLabel}</p>}
+      <p><span>Opening</span> {formatAmount(summary.opening)}</p>
+      {summary.credits != null && <p><span>Credit</span> {formatAmount(summary.credits)}</p>}
+      {summary.debits != null && <p><span>Debit</span> {formatAmount(summary.debits)}</p>}
+      <p><span>Current</span> {formatAmount(summary.current)}</p>
+      <p><span>Diff</span> {formatAmount(summary.diff)}</p>
+      <p><span>Status</span> {summary.status}</p>
+    </div>
+  );
+};
+
+const LedgerTable = ({ entries: propEntries, accounts = [], entrySummaries }) => {
   const {
     ledgerEntries,
     isLoading,
@@ -104,7 +161,8 @@ const LedgerTable = ({ entries: propEntries }) => {
           return (
             <div
               key={entry.id || index}
-              className={`ledger-entry-card ${flagged ? "is-flagged" : ""}`}
+              className={`ledger-entry-card ledger-entry-hover ${flagged ? "is-flagged" : ""}`}
+              tabIndex={0}
             >
               <div className="ledger-entry-card-top">
                 <div className="min-w-0">
@@ -127,12 +185,13 @@ const LedgerTable = ({ entries: propEntries }) => {
               {flagged && (
                 <p className="ledger-entry-flag">Flagged / reversal entry</p>
               )}
+              <EntryAccountSummaryTip entry={entry} accounts={accounts} entrySummaries={entrySummaries} />
             </div>
           );
         })}
       </div>
 
-      <div className="hidden lg:block overflow-x-auto rounded-xl border border-gray-200">
+      <div className="hidden lg:block overflow-visible rounded-xl border border-gray-200">
         <table className="ledger-table min-w-[720px]">
           <thead>
             <tr>
@@ -151,8 +210,8 @@ const LedgerTable = ({ entries: propEntries }) => {
               return (
                 <tr
                   key={entry.id || index}
-                  className={flagged ? "ledger-row-flagged" : undefined}
-                  title={flagged ? "Flagged reversal / incorrect / correction entry" : undefined}
+                  className={`ledger-entry-hover ${flagged ? "ledger-row-flagged" : ""}`}
+                  tabIndex={0}
                 >
                   <td>{formatDate(entry.transacted_date)}</td>
                   <td>{ledgerBillNumber(entry) || "—"}</td>
@@ -164,7 +223,10 @@ const LedgerTable = ({ entries: propEntries }) => {
                   <td className="ledger-debit-cell">
                     {entry.entry_type === "DEBIT" ? formatAmount(entry.amount) : "—"}
                   </td>
-                  <td>{entry.description || "—"}</td>
+                  <td className="ledger-entry-desc-cell">
+                    {entry.description || "—"}
+                    <EntryAccountSummaryTip entry={entry} accounts={accounts} entrySummaries={entrySummaries} />
+                  </td>
                 </tr>
               );
             })}

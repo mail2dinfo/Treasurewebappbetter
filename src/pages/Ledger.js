@@ -7,11 +7,44 @@ import LedgerHeader from "../components/LedgerHeader";
 import AddAccountModal from "../components/AddAccountModal";
 import "../style/ledger.css";
 import { downloadReactPdf } from "../utils/lazyPdf";
+import { API_BASE_URL } from "../utils/apiConfig";
+import { getChitCompanyMembershipId } from "../utils/chitMembership";
+import {
+  buildRunningAccountSummaries,
+  resolveEntryAccountSummary,
+} from "../utils/ledgerEntrySummary";
+import { downloadLedgerExcel } from "../utils/ledgerExcelExport";
 import { useLedgerAccountContext } from "../context/ledgerAccount_context";
 import { useLedgerEntryContext } from "../context/ledgerEntry_context";
 import { useLedgerCategoryContext } from "../context/ledgerCategory_context";
 import { useUserContext } from "../context/user_context";
 import { useGroupsDetailsContext } from "../context/groups_context";
+
+const csvEscape = (value) => {
+  const text = String(value ?? "");
+  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+};
+
+const formatExportAmount = (value) =>
+  value == null || value === "" ? "" : Number(value || 0).toLocaleString("en-IN");
+
+const normalizeHistoryPayload = (data) => {
+  const payload = data?.results;
+  if (Array.isArray(payload)) {
+    return {
+      entries: payload,
+      totalPages: Number(data?.totalPages) || 1,
+    };
+  }
+  if (payload && typeof payload === "object") {
+    return {
+      entries: Array.isArray(payload.results) ? payload.results : [],
+      totalPages: Math.max(1, Number(payload.totalPages) || Number(data?.totalPages) || 1),
+    };
+  }
+  return { entries: [], totalPages: 1 };
+};
 
 const formatMoney = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -32,6 +65,8 @@ const LedgerPage = () => {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
   const [isRefreshingSummary, setIsRefreshingSummary] = useState(false);
+  const [historyEntries, setHistoryEntries] = useState([]);
+  const [historyReady, setHistoryReady] = useState(false);
 
   const [filters, setFilters] = useState({
     startDate: "",
@@ -63,6 +98,68 @@ const LedgerPage = () => {
     fetchLedgerEntries(filters, { page: 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadHistoryEntries = async () => {
+      if (!user?.results?.token) {
+        setHistoryEntries([]);
+        setHistoryReady(false);
+        return;
+      }
+
+      const membershipId = getChitCompanyMembershipId(user);
+      if (!membershipId) {
+        setHistoryEntries([]);
+        setHistoryReady(false);
+        return;
+      }
+
+      try {
+        const allEntries = [];
+        let page = 1;
+        let totalPages = 1;
+
+        do {
+          const res = await fetch(
+            `${API_BASE_URL}/ledger/entry/${membershipId}?page=${page}&limit=1000`,
+            {
+              headers: {
+                Authorization: `Bearer ${user.results.token}`,
+              },
+            }
+          );
+          if (!res.ok) throw new Error("Failed to fetch ledger history");
+          const data = await res.json();
+          const normalized = normalizeHistoryPayload(data);
+          allEntries.push(...normalized.entries);
+          totalPages = normalized.totalPages;
+          page += 1;
+        } while (page <= totalPages);
+
+        if (!cancelled) {
+          setHistoryEntries(allEntries);
+          setHistoryReady(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setHistoryEntries([]);
+          setHistoryReady(false);
+        }
+      }
+    };
+
+    loadHistoryEntries();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, totalCount, ledgerEntries]);
+
+  const entrySummaries = useMemo(
+    () => (historyReady ? buildRunningAccountSummaries(historyEntries, accounts) : new Map()),
+    [historyReady, historyEntries, accounts]
+  );
 
   const handleAccountModalSuccess = async () => {
     await fetchLedgerAccounts();
@@ -105,19 +202,84 @@ const LedgerPage = () => {
       return;
     }
 
-    const headers = ["Date", "Bill no.", "Account", "Discription", "Amount", "Type", "Category"];
+    const summaryStatus = (opening, current) => {
+      if (current > opening) return "Profit";
+      if (current < opening) return "Loss";
+      return "Break-even";
+    };
 
-    const rows = entriesArray.map((entry) => [
-      entry.transacted_date ?? "",
-      entry.receipt_id || entry.payment_id || "",
-      entry.account?.account_name ?? "",
-      entry.description ?? "",
-      entry.amount ?? "",
-      entry.entry_type ?? "",
-      entry.category ?? "",
-    ]);
+    const summaryRows = accounts.map((account) => {
+      const opening = Number(account.opening_balance || 0);
+      const current = Number(account.current_balance || 0);
+      return [
+        account.account_name || "",
+        opening,
+        current,
+        Math.abs(opening - current),
+        summaryStatus(opening, current),
+      ];
+    });
+    if (summaryRows.length) {
+      const totalOpening = accounts.reduce((sum, account) => sum + Number(account.opening_balance || 0), 0);
+      const totalCurrent = accounts.reduce((sum, account) => sum + Number(account.current_balance || 0), 0);
+      summaryRows.push([
+        "Total",
+        totalOpening,
+        totalCurrent,
+        Math.abs(totalOpening - totalCurrent),
+        "",
+      ]);
+    }
 
-    const csvContent = [headers, ...rows].map((e) => e.join(",")).join("\n");
+    const headers = [
+      "Date",
+      "Bill no.",
+      "Account",
+      "Description",
+      "Amount",
+      "Type",
+      "Category",
+      "Entries",
+      "Opening",
+      "Summary Credit",
+      "Summary Debit",
+      "Current",
+      "Diff",
+      "Status",
+    ];
+
+    const rows = entriesArray.map((entry) => {
+      const summary = resolveEntryAccountSummary(entry, accounts, entrySummaries);
+      return [
+        entry.transacted_date ?? "",
+        entry.receipt_id || entry.payment_id || "",
+        entry.account?.account_name ?? "",
+        entry.description ?? "",
+        entry.amount ?? "",
+        entry.entry_type ?? "",
+        entry.category ?? "",
+        summary.entries_label,
+        summary.opening_balance,
+        summary.credits ?? "",
+        summary.debits ?? "",
+        summary.current_balance,
+        summary.diff,
+        summary.status,
+      ];
+    });
+
+    const csvContent = [
+      ["Account summary"],
+      ["Opening vs current balance for each cash or bank account."],
+      ["Account name", "Opening", "Current", "Diff", "Status"],
+      ...summaryRows,
+      [],
+      ["Ledger entries"],
+      headers,
+      ...rows,
+    ]
+      .map((line) => line.map(csvEscape).join(","))
+      .join("\n");
 
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -139,30 +301,111 @@ const LedgerPage = () => {
       ? entries
       : [];
 
+  const accountSummaryStatus = (opening, current) => {
+    if (current > opening) return "Profit";
+    if (current < opening) return "Loss";
+    return "Break-even";
+  };
+
+  const summaryPdfHeaders = [
+    { title: "Account name", value: "account", flex: 1.4 },
+    { title: "Opening", value: "opening", flex: 1, align: "right" },
+    { title: "Current", value: "current", flex: 1, align: "right" },
+    { title: "Diff", value: "diff", flex: 1, align: "right" },
+    { title: "Status", value: "status", flex: 1 },
+  ];
+
+  const summaryPdfRows = useMemo(() => {
+    const rows = accounts.map((account) => {
+      const opening = Number(account.opening_balance || 0);
+      const current = Number(account.current_balance || 0);
+      return {
+        account: account.account_name || "",
+        opening: formatExportAmount(opening),
+        current: formatExportAmount(current),
+        diff: formatExportAmount(Math.abs(opening - current)),
+        status: accountSummaryStatus(opening, current),
+      };
+    });
+    if (rows.length) {
+      const totalOpening = accounts.reduce((sum, account) => sum + Number(account.opening_balance || 0), 0);
+      const totalCurrent = accounts.reduce((sum, account) => sum + Number(account.current_balance || 0), 0);
+      rows.push({
+        account: "Total",
+        opening: formatExportAmount(totalOpening),
+        current: formatExportAmount(totalCurrent),
+        diff: formatExportAmount(Math.abs(totalOpening - totalCurrent)),
+        status: "—",
+      });
+    }
+    return rows;
+  }, [accounts]);
+
+  const downloadAccountSummaryPdf = async () => {
+    if (!summaryPdfRows.length) return;
+    const { default: Mypdf } = await import("../components/PDF/Mypdf");
+    await downloadReactPdf(
+      <Mypdf
+        tableData={summaryPdfRows}
+        tableHeaders={summaryPdfHeaders}
+        heading="Account summary"
+        companyData={user?.results?.userCompany || []}
+      />,
+      `Ledger_Account_Summary_${new Date().toISOString().slice(0, 10)}.pdf`
+    );
+  };
+
+  const downloadLedgerExcelFile = () => {
+    downloadLedgerExcel({
+      accounts,
+      entries: entriesArray,
+      entrySummaries,
+      resolveEntryAccountSummary,
+      filename: `Ledger_${new Date().toISOString().slice(0, 10)}.xls`,
+    });
+  };
+
   const pdfHeaders = [
-    { title: "Date", value: "date" },
-    { title: "Bill no.", value: "bill_no" },
-    { title: "Account", value: "account" },
-    { title: "Category", value: "category" },
-    { title: "CR Amount", value: "credit" },
-    { title: "DB Amount", value: "debit" },
-    { title: "Description", value: "description" },
+    { title: "Date", value: "date", flex: 1.1 },
+    { title: "Bill no.", value: "bill_no", flex: 0.8 },
+    { title: "Account", value: "account", flex: 0.9 },
+    { title: "Category", value: "category", flex: 0.9 },
+    { title: "CR Amount", value: "credit", flex: 0.9, align: "right" },
+    { title: "DB Amount", value: "debit", flex: 0.9, align: "right" },
+    { title: "Description", value: "description", flex: 1.3 },
+    { title: "Entries", value: "entries", flex: 0.8 },
+    { title: "Opening", value: "opening", flex: 0.9, align: "right" },
+    { title: "Sum CR", value: "summary_credit", flex: 0.9, align: "right" },
+    { title: "Sum DB", value: "summary_debit", flex: 0.9, align: "right" },
+    { title: "Current", value: "current", flex: 0.9, align: "right" },
+    { title: "Diff", value: "diff", flex: 0.8, align: "right" },
+    { title: "Status", value: "status", flex: 0.9 },
   ];
 
   const pdfRows = useMemo(() => {
-    const rows = entriesArray.map((entry) => ({
-      date: formatPdfDate(entry.transacted_date),
-      bill_no: entry.receipt_id || entry.payment_id || "",
-      account: entry.account?.account_name || "",
-      category: entry.category || "",
-      credit: entry.entry_type === "CREDIT"
-        ? Number(entry.amount || 0).toLocaleString("en-IN")
-        : "",
-      debit: entry.entry_type === "DEBIT"
-        ? Number(entry.amount || 0).toLocaleString("en-IN")
-        : "",
-      description: entry.description || "",
-    }));
+    const rows = entriesArray.map((entry) => {
+      const summary = resolveEntryAccountSummary(entry, accounts, entrySummaries);
+      return {
+        date: formatPdfDate(entry.transacted_date),
+        bill_no: entry.receipt_id || entry.payment_id || "",
+        account: entry.account?.account_name || "",
+        category: entry.category || "",
+        credit: entry.entry_type === "CREDIT"
+          ? Number(entry.amount || 0).toLocaleString("en-IN")
+          : "",
+        debit: entry.entry_type === "DEBIT"
+          ? Number(entry.amount || 0).toLocaleString("en-IN")
+          : "",
+        description: entry.description || "",
+        entries: summary.entries_label,
+        opening: formatExportAmount(summary.opening_balance),
+        summary_credit: formatExportAmount(summary.credits),
+        summary_debit: formatExportAmount(summary.debits),
+        current: formatExportAmount(summary.current_balance),
+        diff: formatExportAmount(summary.diff),
+        status: summary.status,
+      };
+    });
     if (rows.length) {
       const totalCredit = entriesArray
         .filter((entry) => entry.entry_type === "CREDIT")
@@ -178,10 +421,17 @@ const LedgerPage = () => {
         credit: totalCredit.toLocaleString("en-IN"),
         debit: totalDebit.toLocaleString("en-IN"),
         description: "",
+        entries: "",
+        opening: "",
+        summary_credit: "",
+        summary_debit: "",
+        current: "",
+        diff: "",
+        status: "",
       });
     }
     return rows;
-  }, [entriesArray]);
+  }, [entriesArray, accounts, entrySummaries]);
 
   const totals = useMemo(() => {
     const opening = accounts.reduce((sum, acc) => sum + Number(acc.opening_balance || 0), 0);
@@ -244,9 +494,11 @@ const LedgerPage = () => {
           onDeleteAccount={handleDeleteAccount}
           onRefresh={handleRefreshSummary}
           isRefreshing={isRefreshingSummary}
+          onDownloadPdf={downloadAccountSummaryPdf}
+          onDownloadExcel={downloadLedgerExcelFile}
         />
 
-        <section className="ledger-panel">
+        <section className="ledger-panel ledger-panel-entries">
           <div className="ledger-panel-head">
             <div>
               <h2>Entries</h2>
@@ -261,7 +513,10 @@ const LedgerPage = () => {
               <button type="button" className="ledger-btn ledger-btn-ghost" onClick={handleDownloadCSV}>
                 <FiDownload /> CSV
               </button>
-              {pdfRows.length > 0 && (
+              <button type="button" className="ledger-btn ledger-btn-ghost" onClick={downloadLedgerExcelFile}>
+                <FiDownload /> Excel
+              </button>
+              {(pdfRows.length > 0 || summaryPdfRows.length > 0) && (
                 <button
                   type="button"
                   className="ledger-btn ledger-btn-ghost"
@@ -269,10 +524,21 @@ const LedgerPage = () => {
                     const { default: Mypdf } = await import("../components/PDF/Mypdf");
                     await downloadReactPdf(
                       <Mypdf
-                        tableData={pdfRows}
-                        tableHeaders={pdfHeaders}
-                        heading="Ledger Entries"
+                        heading="Ledger"
                         companyData={user?.results?.userCompany || []}
+                        orientation="landscape"
+                        sections={[
+                          {
+                            heading: "Account summary",
+                            tableHeaders: summaryPdfHeaders,
+                            tableData: summaryPdfRows,
+                          },
+                          {
+                            heading: "Ledger Entries",
+                            tableHeaders: pdfHeaders,
+                            tableData: pdfRows,
+                          },
+                        ]}
                       />,
                       `Ledger_${new Date().toISOString().slice(0, 10)}.pdf`
                     );
@@ -293,7 +559,11 @@ const LedgerPage = () => {
             />
           </div>
           <div className="ledger-panel-body">
-            <LedgerTable entries={entries} />
+            <LedgerTable
+              entries={entries}
+              accounts={accounts}
+              entrySummaries={entrySummaries}
+            />
           </div>
         </section>
       </div>

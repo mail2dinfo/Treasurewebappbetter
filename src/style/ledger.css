@@ -130,6 +130,10 @@
   overflow: hidden;
 }
 
+.ledger-panel-entries {
+  overflow: visible;
+}
+
 .ledger-panel-head {
   display: flex;
   flex-wrap: wrap;
@@ -364,6 +368,66 @@
 
 .ledger-table tbody tr.ledger-row-flagged:hover {
   background-color: #fee2e2;
+}
+
+.ledger-entry-hover {
+  position: relative;
+}
+
+.ledger-entry-desc-cell {
+  position: relative;
+}
+
+.ledger-entry-summary-tip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  min-width: 210px;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  color: #111827;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ledger-entry-summary-tip-title {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b91c1c;
+}
+
+.ledger-entry-summary-tip p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.ledger-entry-summary-tip span {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.ledger-entry-hover:hover .ledger-entry-summary-tip,
+.ledger-entry-hover:focus .ledger-entry-summary-tip,
+.ledger-entry-hover:focus-within .ledger-entry-summary-tip {
+  display: block;
+}
+
+.ledger-entry-card .ledger-entry-summary-tip {
+  right: 12px;
+  left: 12px;
+  min-width: 0;
 }
 
 .add-entry-btn {
