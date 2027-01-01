@@ -1,11 +1,18 @@
 import React, { useState } from "react";
-import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2 } from "react-icons/fi";
+import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2, FiRefreshCw } from "react-icons/fi";
 import { GoArrowBoth } from "react-icons/go";
 import "../style/LedgerHeader.css";
 
 const formatCurrency = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
-const LedgerHeader = ({ accounts, onAddClick, onEditAccount, onDeleteAccount }) => {
+const LedgerHeader = ({
+  accounts,
+  onAddClick,
+  onEditAccount,
+  onDeleteAccount,
+  onRefresh,
+  isRefreshing = false,
+}) => {
   const [deletingId, setDeletingId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
 
@@ -41,6 +48,22 @@ const LedgerHeader = ({ accounts, onAddClick, onEditAccount, onDeleteAccount }) 
   const totalCurrent = accounts?.reduce?.((sum, acc) => sum + Number(acc.current_balance || 0), 0) || 0;
   const totalBalance = totalOpening - totalCurrent;
 
+  const handleRefresh = async () => {
+    setActionMessage({ type: "", text: "" });
+    const result = await onRefresh?.();
+    if (result?.success) {
+      setActionMessage({
+        type: "success",
+        text: result.message || "Account summary recalculated from day 1.",
+      });
+    } else {
+      setActionMessage({
+        type: "error",
+        text: result?.message || "Unable to refresh account summary.",
+      });
+    }
+  };
+
   const handleDelete = async (account) => {
     const confirmed = window.confirm(`Delete account "${account.account_name}"?`);
     if (!confirmed) return;
@@ -70,9 +93,20 @@ const LedgerHeader = ({ accounts, onAddClick, onEditAccount, onDeleteAccount }) 
           <h2>Account summary</h2>
           <p>Opening vs current balance for each cash or bank account.</p>
         </div>
-        <button type="button" className="add-entry-btn" onClick={onAddClick}>
-          + Add account
-        </button>
+        <div className="account-header-actions">
+          <button
+            type="button"
+            className="refresh-summary-btn"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+          >
+            <FiRefreshCw className={isRefreshing ? "is-spinning" : ""} />
+            {isRefreshing ? "Refreshing…" : "Refresh"}
+          </button>
+          <button type="button" className="add-entry-btn" onClick={onAddClick}>
+            + Add account
+          </button>
+        </div>
       </div>
 
       {actionMessage.text && (

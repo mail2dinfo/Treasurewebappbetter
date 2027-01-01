@@ -158,6 +158,32 @@ export const LedgerAccountProvider = ({ children }) => {
     }
   };
 
+  const refreshLedgerAccounts = async () => {
+    if (!user?.results?.token) {
+      return { success: false, message: "User not authenticated" };
+    }
+
+    const membershipId = getChitCompanyMembershipId(user);
+    if (!membershipId) {
+      return { success: false, message: "Membership ID not found" };
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/ledger/accounts/${membershipId}/refresh`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${user.results.token}`,
+        },
+      });
+      const data = await readApiResponse(res);
+      dispatch({ type: "FETCH_SUCCESS", payload: data.results || [] });
+      hasLoadedRef.current = true;
+      return { success: true, results: data.results || [], message: data.message };
+    } catch (error) {
+      return { success: false, message: error.message || "Unable to refresh account summary" };
+    }
+  };
+
   const deleteLedgerAccount = async (accountId) => {
     if (!user?.results?.token) {
       return { success: false, message: "User not authenticated" };
@@ -188,6 +214,7 @@ export const LedgerAccountProvider = ({ children }) => {
         isLoading: state.isLoading,
         error: state.error,
         fetchLedgerAccounts,
+        refreshLedgerAccounts,
         addLedgerAccount,
         updateLedgerAccount,
         deleteLedgerAccount,

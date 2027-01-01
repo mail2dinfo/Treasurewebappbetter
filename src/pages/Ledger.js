@@ -17,7 +17,7 @@ const formatMoney = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
 const LedgerPage = () => {
-  const { ledgerAccounts, fetchLedgerAccounts, deleteLedgerAccount } = useLedgerAccountContext();
+  const { ledgerAccounts, fetchLedgerAccounts, refreshLedgerAccounts, deleteLedgerAccount } = useLedgerAccountContext();
   const { ledgerEntries, fetchLedgerEntries, setPage, totalCount } = useLedgerEntryContext();
   const { categories } = useLedgerCategoryContext();
   const { user } = useUserContext();
@@ -31,6 +31,7 @@ const LedgerPage = () => {
   const [showModal, setShowModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
+  const [isRefreshingSummary, setIsRefreshingSummary] = useState(false);
 
   const [filters, setFilters] = useState({
     startDate: "",
@@ -76,6 +77,19 @@ const LedgerPage = () => {
 
   const handleDeleteAccount = async (account) => {
     return deleteLedgerAccount(account.id);
+  };
+
+  const handleRefreshSummary = async () => {
+    setIsRefreshingSummary(true);
+    try {
+      const result = await refreshLedgerAccounts();
+      if (result?.success) {
+        await fetchLedgerEntries(filters, { page: 1 });
+      }
+      return result;
+    } finally {
+      setIsRefreshingSummary(false);
+    }
   };
 
   const handleCloseAccountModal = () => {
@@ -228,6 +242,8 @@ const LedgerPage = () => {
           onAddClick={openAddAccount}
           onEditAccount={handleEditAccount}
           onDeleteAccount={handleDeleteAccount}
+          onRefresh={handleRefreshSummary}
+          isRefreshing={isRefreshingSummary}
         />
 
         <section className="ledger-panel">
