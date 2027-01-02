@@ -7,6 +7,7 @@ import { useHistory, Link, useLocation } from 'react-router-dom';
 import { useReceivablesContext } from '../context/receivables_context';
 import { useChitHomeContext } from '../context/chitHome_context';
 import { Users, UserPlus, ArrowRight, Plus, Calendar, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
+import CollectorHighlights from './CollectorHighlights';
 
 const Highlights = ({ groups, premium }) => {
   const history = useHistory();
@@ -197,6 +198,8 @@ const Highlights = ({ groups, premium }) => {
             </div>
           </div>
         </div>
+
+        <CollectorHighlights />
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 justify-center">

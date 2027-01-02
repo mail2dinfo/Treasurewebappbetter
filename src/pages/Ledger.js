@@ -154,7 +154,7 @@ const LedgerPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [user, totalCount, ledgerEntries]);
+  }, [user, totalCount]);
 
   const entrySummaries = useMemo(
     () => (historyReady ? buildRunningAccountSummaries(historyEntries, accounts) : new Map()),

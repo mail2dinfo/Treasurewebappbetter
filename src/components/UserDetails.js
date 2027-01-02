@@ -67,7 +67,7 @@ const ToggleButton = styled.button`
 `;
 
 const Content = styled.div`
-  max-height: ${({ isOpen }) => (isOpen ? '2000px' : '0')};
+  max-height: ${({ isOpen }) => (isOpen ? '8000px' : '0')};
   opacity: ${({ isOpen }) => (isOpen ? '1' : '0')};
   overflow: hidden;
   transition: all 0.4s ease;

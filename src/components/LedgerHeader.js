@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2, FiRefreshCw, FiDownload } from "react-icons/fi";
+import { FiArrowUp, FiArrowDown, FiEdit2, FiTrash2, FiRefreshCw, FiDownload, FiMaximize2, FiMinimize2 } from "react-icons/fi";
 import { GoArrowBoth } from "react-icons/go";
 import "../style/LedgerHeader.css";
 
@@ -17,6 +17,7 @@ const LedgerHeader = ({
 }) => {
   const [deletingId, setDeletingId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
+  const [isMinimized, setIsMinimized] = useState(false);
 
   const getStatusIcon = (opening, current) => {
     const open = Number(opening) || 0;
@@ -89,13 +90,35 @@ const LedgerHeader = ({
   };
 
   return (
-    <section className="account-header-section">
+    <section className={`account-header-section${isMinimized ? " is-minimized" : ""}`}>
       <div className="account-header-top">
         <div>
           <h2>Account summary</h2>
           <p>Opening vs current balance for each cash or bank account.</p>
         </div>
         <div className="account-header-actions">
+          <button
+            type="button"
+            className="refresh-summary-btn summary-toggle-btn"
+            onClick={() => setIsMinimized(true)}
+            disabled={isMinimized}
+            aria-pressed={isMinimized}
+            aria-label="Minimize"
+            title="Minimize"
+          >
+            <FiMinimize2 />
+          </button>
+          <button
+            type="button"
+            className="refresh-summary-btn summary-toggle-btn"
+            onClick={() => setIsMinimized(false)}
+            disabled={!isMinimized}
+            aria-pressed={!isMinimized}
+            aria-label="Maximize"
+            title="Maximize"
+          >
+            <FiMaximize2 />
+          </button>
           <button
             type="button"
             className="refresh-summary-btn"
@@ -127,13 +150,19 @@ const LedgerHeader = ({
         </div>
       </div>
 
-      {actionMessage.text && (
+      {actionMessage.text && !isMinimized && (
         <div className={`account-action-message account-action-message--${actionMessage.type}`}>
           {actionMessage.text}
         </div>
       )}
 
-      {!accounts?.length ? (
+      {isMinimized ? (
+        <div className="account-minimized-summary">
+          {accounts?.length
+            ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} · Current ${formatCurrency(totalCurrent)}`
+            : "No accounts yet."}
+        </div>
+      ) : !accounts?.length ? (
         <div className="account-empty">
           No accounts yet. Add Cash, UPI, or Bank with an opening balance.
         </div>

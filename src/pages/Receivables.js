@@ -329,11 +329,7 @@ const Receivable = () => {
     return receivables.filter((row) => subscriberKey(row) === key);
   };
 
-  const dueLineLabel = (row, rows) => {
-    const groupName = row.group_name || 'Group';
-    const repeated = rows.filter((item) => (item.group_name || 'Group') === groupName).length > 1;
-    return repeated ? `${groupName} (${formatDate(row.auct_date)})` : groupName;
-  };
+  const dueLineLabel = (row) => row.group_name || 'Group';
 
   const openWhatsAppAlert = (person, message) => {
     const digits = String(person?.phone || '').replace(/\D/g, '');
@@ -350,32 +346,42 @@ const Receivable = () => {
 
   const moneyCell = (amount) => Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
+  const padLabel = (label, width = 13) => `${label}${' '.repeat(Math.max(width - label.length, 0))}`;
+
+  const moneyWidth = (rows) => Math.max(
+    5,
+    ...rows.flatMap((row) => [moneyCell(row.rbtotal).length, moneyCell(row.rbpaid).length, moneyCell(row.rbdue).length])
+  );
+
+  const padMoney = (amount, width) => moneyCell(amount).padStart(width, ' ');
+
   const buildDueTable = (rows) => {
-    const labels = rows.map((row) => dueLineLabel(row, rows));
     const sum = (field) => rows.reduce((total, row) => total + parseFloat(row[field] || 0), 0);
-    const headers = ['Group', 'Auction date', 'Due no', 'Total', 'Paid', 'Balance'];
-    const body = rows.map((row, index) => ([
-      labels[index],
-      formatDate(row.auct_date),
-      formatReceivableDueNo(row),
-      moneyCell(row.rbtotal),
-      moneyCell(row.rbpaid),
-      moneyCell(row.rbdue),
-    ]));
+    const amountWidth = Math.max(
+      moneyWidth(rows),
+      moneyCell(sum('rbtotal')).length,
+      moneyCell(sum('rbpaid')).length,
+      moneyCell(sum('rbdue')).length
+    );
+    const blocks = rows.map((row, index) => [
+      `${index + 1}. ${dueLineLabel(row)}`,
+      `   ${padLabel('Due date')}: ${formatDate(row.auct_date)}`,
+      `   ${padLabel('Due no')}: ${formatReceivableDueNo(row)}`,
+      `   ${padLabel('Total')}: ${padMoney(row.rbtotal, amountWidth)}`,
+      `   ${padLabel('Paid')}: ${padMoney(row.rbpaid, amountWidth)}`,
+      `   ${padLabel('Balance')}: ${padMoney(row.rbdue, amountWidth)}`,
+    ].join('\n'));
+
     if (rows.length > 1) {
-      body.push(['Total', '', '', moneyCell(sum('rbtotal')), moneyCell(sum('rbpaid')), moneyCell(sum('rbdue'))]);
+      blocks.push([
+        'Total',
+        `   ${padLabel('Total')}: ${padMoney(sum('rbtotal'), amountWidth)}`,
+        `   ${padLabel('Paid')}: ${padMoney(sum('rbpaid'), amountWidth)}`,
+        `   ${padLabel('Balance')}: ${padMoney(sum('rbdue'), amountWidth)}`,
+      ].join('\n'));
     }
-    const widths = headers.map((header, col) => Math.max(
-      header.length,
-      ...body.map((row) => String(row[col] ?? '').length)
-    ));
-    const line = (cells) => cells.map((cell, col) => {
-      const text = String(cell ?? '');
-      const gap = Math.max(widths[col] - text.length, 0);
-      const numeric = col >= 3;
-      return numeric ? `${' '.repeat(gap)}${text}` : `${text}${' '.repeat(gap)}`;
-    }).join('  ');
-    return [line(headers), ...body.map(line)].join('\n');
+
+    return blocks.join('\n\n');
   };
 
   const buildAlertMessage = (rows) => [
