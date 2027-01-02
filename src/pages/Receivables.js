@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useReceivablesContext } from '../context/receivables_context';
+import { useGroupsDetailsContext } from '../context/groups_context';
 import { FiSearch, FiFilter, FiX, FiUser, FiPhone, FiCalendar, FiDollarSign, FiCreditCard, FiGrid, FiList, FiRefreshCw, FiDownload, FiChevronUp, FiChevronDown } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import ReceivablePayementModal from '../components/ReceivablePayementModal';
@@ -23,6 +24,8 @@ const Receivable = () => {
   const enforceReceivableAccess = platform?.isAvailable && !platform.isOwner;
   const canPayReceivable = !enforceReceivableAccess || platform.hasPermission('chit_receivables_pay');
   const { fetchReceivables, receivables, isLoading, hasLoaded, error } = useReceivablesContext();
+  const groupsContext = useGroupsDetailsContext();
+  const groups = groupsContext?.state?.groups || [];
   const { user } = useUserContext();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedReceivable, setSelectedReceivable] = useState(null);
@@ -54,6 +57,12 @@ const Receivable = () => {
     const groupId = new URLSearchParams(location.search).get('groupId');
     if (groupId) setSelectedGroupId(groupId);
   }, [location.search]);
+
+  useEffect(() => {
+    if (!user?.results?.token) return;
+    if (groups.length || groupsContext?.state?.isLoading) return;
+    groupsContext?.fetchAllGroups?.();
+  }, [user?.results?.token, groups.length, groupsContext?.state?.isLoading]);
 
 
   const formatCurrency = (amount) => {
@@ -331,6 +340,13 @@ const Receivable = () => {
 
   const dueLineLabel = (row) => row.group_name || 'Group';
 
+  const groupAmountOf = (row) => {
+    const direct = row?.group_amount ?? row?.groupAmount;
+    if (direct != null && direct !== '') return Number(direct) || 0;
+    const match = groups.find((group) => String(group.id) === String(row?.group_id));
+    return Number(match?.amount || 0);
+  };
+
   const openWhatsAppAlert = (person, message) => {
     const digits = String(person?.phone || '').replace(/\D/g, '');
     if (digits.length < 10) {
@@ -350,7 +366,12 @@ const Receivable = () => {
 
   const moneyWidth = (rows) => Math.max(
     5,
-    ...rows.flatMap((row) => [moneyCell(row.rbtotal).length, moneyCell(row.rbpaid).length, moneyCell(row.rbdue).length])
+    ...rows.flatMap((row) => [
+      moneyCell(groupAmountOf(row)).length,
+      moneyCell(row.rbtotal).length,
+      moneyCell(row.rbpaid).length,
+      moneyCell(row.rbdue).length,
+    ])
   );
 
   const padMoney = (amount, width) => moneyCell(amount).padStart(width, ' ');
@@ -365,6 +386,7 @@ const Receivable = () => {
     );
     const blocks = rows.map((row, index) => [
       `${index + 1}. ${dueLineLabel(row)}`,
+      `   ${padLabel('Group amount')}: ${padMoney(groupAmountOf(row), amountWidth)}`,
       `   ${padLabel('Due date')}: ${formatDate(row.auct_date)}`,
       `   ${padLabel('Due no')}: ${formatReceivableDueNo(row)}`,
       `   ${padLabel('Total')}: ${padMoney(row.rbtotal, amountWidth)}`,
